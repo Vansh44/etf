@@ -1,0 +1,20 @@
+{
+  // The scripts here run under `node --experimental-strip-types`, not the Next
+  // build, so the app's tsconfig excludes them and this one covers them instead:
+  // Node's globals (`process`), Node's module resolution, the explicit `.ts`
+  // import extensions Node requires, and only the TypeScript syntax Node can
+  // strip. Typecheck with `npx tsc -p scripts`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts"]
+}

@@ -25,5 +25,6 @@
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "**/*.mts"],
   // scripts/ is a dev-only parity harness run via `node --experimental-strip-types`,
   // which requires explicit .ts import extensions that the app build rejects.
+  // It is typechecked by its own scripts/tsconfig.json, which has Node's types.
   "exclude": ["node_modules", "scripts"]
 }

@@ -1,6 +1,13 @@
 import { addAllowedEmail, removeAllowedEmail, updateSettings } from "@/app/actions";
 import type { AllowedEmail } from "@/lib/data";
-import { CHEAPNESS_LOOKBACK, CHEAPNESS_WEIGHT, GAP_WEIGHT, type Settings } from "@/lib/strategy";
+import {
+  CHEAPNESS_FULL_MARKS_PCT,
+  CHEAPNESS_LOOKBACK,
+  CHEAPNESS_WEIGHT,
+  GAP_FULL_MARKS_PP,
+  GAP_WEIGHT,
+  type Settings,
+} from "@/lib/strategy";
 import type { ThemeChoice } from "@/lib/theme";
 import { Page } from "@/components/AppShell";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
@@ -53,8 +60,9 @@ export function SettingsView({ settings, emails, me, theme }: SettingsData) {
           </div>
         </div>
         <p className="border-t border-hairline px-4 py-3 text-xs leading-relaxed text-ink-2 sm:px-5">
-          Each is marked 0–100 against the other eligible ETFs; the highest total is the pick. The split is fixed in
-          code — the settings below decide what gets bought and what gets refused.
+          Each is marked 0–100 on a fixed scale — {CHEAPNESS_FULL_MARKS_PCT}% below average or {GAP_FULL_MARKS_PP}pp
+          under target earns full marks, at the average or on target earns 50 — and the highest total is the pick. The
+          split and the scales are fixed in code; the settings below decide what gets bought and what gets refused.
         </p>
       </Card>
 

@@ -56,12 +56,14 @@ rate-limited.
 1. FRESHNESS   refuse everything if prices are more than `max_bar_age_sessions`
                NSE sessions behind; exclude any symbol whose bar lags the newest one
 2. HISTORY     need `min_candles` daily closes (default 252)
-3. PREMIUM     price too far above iNAV / NAV, absolutely or for this ETF -> discard
+3. PREMIUM     limit price too far above iNAV / NAV, or market price unusually
+               far above it for this ETF -> discard
 4. SIZING      as many whole units as fit the budget — never fewer than one
-5. MARKS       cheapness and allocation gap, each marked 0-100 against the
-               ETFs still in the running
+5. MARKS       cheapness and allocation gap, each marked 0-100 on a fixed
+               scale: 5% below average / 20pp under target = 100,
+               at the average / on target = 50
 6. SCORE       final = 0.5 x cheapness marks + 0.5 x allocation marks
-7. RECOMMEND   the highest score
+7. RECOMMEND   the highest score; a tie goes to the more underweight ETF
 ```
 
 **Half the score is how cheap an ETF is against its own last 14 sessions; half
@@ -88,10 +90,11 @@ average. During market hours Yahoo's newest daily bar is today's own, so it is
 left out — the live price takes its place rather than being averaged against
 itself.
 
-This is a raw percentage, so ETFs that swing further (MON100, small caps) take
-the top cheapness marks more often than steady ones. The allocation half is the
-counterweight: every purchase raises the bought ETF's weight and lowers its
-allocation marks next time.
+This is a raw percentage, so ETFs that swing further (MON100, small caps) earn
+high cheapness marks more often than steady ones. Two things hold that back:
+the marks stop at 100, so a crash counts no more than a 5% dip, and every
+purchase raises the bought ETF's weight and lowers its allocation marks next
+time.
 
 ### Allocation gap
 
@@ -99,18 +102,43 @@ allocation marks next time.
 the ETF's share of everything you hold — including holdings off the watchlist.
 Set targets per ETF on the Watchlist page. They should sum to 100: more than
 1pp off and the dashboard warns, more than 5pp off and it refuses to recommend.
-An ETF with no target counts as exactly on target (gap 0).
+
+An ETF with no target, while others have targets, is **held to 0%**: those
+targets already account for the whole portfolio, so anything you own of it
+counts as over target. Unheld, it sits exactly on its 0% and gets a neutral 50
+for allocation, so a deep enough discount can still win it a purchase — and that
+purchase then counts against it next time. With no targets set anywhere, every
+ETF counts as on target and cheapness alone decides.
 
 ### Marks and the score
 
-Each metric is marked 0–100 **against the other ETFs still in the running**:
-the best value gets 100, the worst gets 0, and the rest in proportion to where
-they fall between. If every ETF has the same value on a metric — or only one
-ETF is left — they all get a neutral 50 on it. Then
+Each metric is marked 0–100 on a **fixed scale**, from the ETF's own numbers
+alone:
+
+|            | 0 marks                     | 50 marks  | 100 marks         |
+| ---------- | --------------------------- | --------- | ----------------- |
+| Cheapness  | 5% above its 14-day average | at it     | 5% below it       |
+| Allocation | 20pp over target            | on target | 20pp under target |
+
+Marks are linear between those points and stop at 0 and 100. Then
 
 `score = 0.5 × cheapness marks + 0.5 × allocation marks`
 
-and the highest score is recommended.
+and the highest score is recommended. An exact tie goes to the more underweight
+ETF, then the deeper discount.
+
+The two scales set the exchange rate between the halves: 1% of discount is worth
+10 cheapness marks and 1pp of gap is worth 2.5 allocation marks, so **being 1%
+further below average is worth being 4pp further under target**. To change that
+trade-off, change `CHEAPNESS_FULL_MARKS_PCT` or `GAP_FULL_MARKS_PP` in
+`src/lib/strategy.ts`.
+
+Marks used to be relative: the best ETF in the field got 100 and the worst 0.
+That stretched any difference, however small, to the full range. A 0.02% price
+difference counted for as much as a 25pp allocation gap, every two-ETF
+trade-off ended in an exact 50–50 tie settled by alphabetical order, and an ETF
+that was never going to be picked could decide which of the others won. Fixed
+scales remove all three problems.
 
 ### Order size
 
@@ -123,14 +151,16 @@ the order for you, so that warning is where you decide.
 
 A worked example of the score, all three at the same 14-day average of ₹100:
 
-| ETF | Price vs avg | Cheapness | Weight / target |     Gap | Allocation |    Score |
-| --- | -----------: | --------: | --------------: | ------: | ---------: | -------: |
-| A   |     5% below |       100 |     38.9% / 40% |  +1.1pp |         54 | **77.1** |
-| B   |     2% below |        40 |     10.0% / 30% | +20.0pp |        100 |     70.0 |
-| C   |        at it |         0 |     51.1% / 30% | −21.1pp |          0 |      0.0 |
+| ETF | Price vs avg | Cheapness | Weight / target |   Gap | Allocation |    Score |
+| --- | -----------: | --------: | --------------: | ----: | ---------: | -------: |
+| A   |     5% below |       100 |       40% / 40% |   0pp |         50 |     75.0 |
+| B   |     2% below |        70 |       10% / 30% | +20pp |        100 | **85.0** |
+| C   |        at it |        50 |       50% / 30% | −20pp |          0 |     25.0 |
 
-A wins. Hold enough A to put it 18.8pp over target and its allocation marks
-drop to 0: it scores 50 on cheapness alone and B wins with 70.
+B wins: being 20pp under target outweighs A's extra 3% of discount, which is
+worth 12pp at the 1%-for-4pp rate. Buy enough B to bring it within 12pp of its
+target and A wins instead. These are the numbers in the test suite's score
+section.
 
 ### Premium over fair value
 
@@ -140,22 +170,30 @@ for currency — when the fetcher caught one in session and it is no older than
 joined to NSE tickers by ISIN via Groww's instrument master, if it is no older
 than `max_nav_age_days`. The EOD NAV is the weaker reference: for MON100 on a
 Monday morning it reflects Thursday's Nasdaq close plus days of rupee drift.
+An iNAV or NAV with no readable date is never used: its age is unknown, so it
+is treated like a stale one.
 
 Two gates, either of which discards the ETF:
 
-- **Absolute** — trading more than `max_premium_pct` (default 3%) above the
-  reference. You would be paying well over what the underlying is worth.
-- **Relative** — the premium is above `premium_floor_pct` (default 0.75%) _and_
-  above the `max_premium_pctile` (default 90th) percentile of this ETF's own
-  `premium_history`. Every ETF has its own baseline, so this is self-calibrating.
-  It stays quiet until there are 60 samples.
+- **Absolute** — the **limit price** is more than `max_premium_pct` (default
+  3%) above the reference. The order can fill anywhere up to its limit, which
+  sits `limit_buffer_pct` above the market price, so that is what you could end
+  up paying. A market price 2.9% over iNAV with a 0.3% buffer is refused.
+- **Relative** — the market-price premium is above `premium_floor_pct` (default
+  0.75%) _and_ above the `max_premium_pctile` (default 90th) percentile of this
+  ETF's own `premium_history`. Every ETF has its own baseline, so this is
+  self-calibrating. It ranks the market price, not the limit, because the history
+  it is ranked against comes from market closes. It stays quiet until there are
+  60 samples.
+
+The dashboard shows both: the premium at the market price, and at your limit.
 
 This is not theoretical: MON100 measured **+16.12% over NAV** during
 development, because Indian funds hitting the SEBI overseas cap cannot create
 new units.
 
 **Premium-sensitive ETFs fail closed.** For most ETFs a premium that cannot be
-checked — no fresh iNAV and no usable NAV — is waved through. Tick **Can trade
+checked — no fresh, dated iNAV and no usable NAV — is waved through. Tick **Can trade
 far from NAV** on the Watchlist page for international or thinly traded ETFs
 (MON100 is seeded on) and they are refused instead. When one of them is judged
 only against the EOD NAV, the dashboard warns that the number carries a day of
@@ -342,9 +380,17 @@ is yours.
 cd web && node --experimental-strip-types scripts/test-strategy.ts
 ```
 
-Covers the 14-day cheapness window, 0–100 mark scaling and its ties, the 50/50
-score and the ranking it produces, the absence of a trend filter, iNAV vs EOD
-NAV selection and staleness, the premium percentile gate and noise floor,
+Node strips the types without checking them. To typecheck the tests, run
+`npx tsc -p scripts`: `scripts/` has its own `tsconfig.json` with Node's types,
+because the app's config excludes it.
+
+Covers the 14-day cheapness window, the fixed 0–100 mark scales and where they
+stop, the 50/50 score and the ranking it produces, marks that ignore the rest of
+the field (no flips from a third ETF, no alphabetical ties, no stretching of
+noise), tie-breaking toward the underweight ETF, untargeted ETFs held to 0% once
+other targets are set, the absence of a trend filter, iNAV vs EOD NAV selection
+and staleness, undated iNAVs and NAVs refused, the absolute premium cap on the
+limit price and the percentile gate on the market price, the noise floor,
 premium-sensitive ETFs failing closed, the NSE session calendar, stale-data
 refusal, the integrity gates (unpriced holdings, target sums), and order
 sizing — including the one-unit minimum when a unit costs more than the budget —
