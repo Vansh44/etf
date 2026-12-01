@@ -4,14 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import {
-  AdvisorIcon,
-  BrandMark,
-  PortfolioIcon,
-  SettingsIcon,
-  SignOutIcon,
-  WatchlistIcon,
-} from "@/components/icons";
+import { AdvisorIcon, BrandMark, PortfolioIcon, SettingsIcon, SignOutIcon, WatchlistIcon } from "@/components/icons";
 
 /**
  * Mobile-first navigation.

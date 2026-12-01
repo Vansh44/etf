@@ -36,9 +36,9 @@ AMFI's historical NAV report.
 fingerprint isn't a real browser's. Verified with an identical URL and
 User-Agent at the same instant —
 
-| client | result |
-| --- | --- |
-| plain HTTP (what Node `fetch` sends) | **HTTP 429** |
+| client                                  | result                      |
+| --------------------------------------- | --------------------------- |
+| plain HTTP (what Node `fetch` sends)    | **HTTP 429**                |
 | `curl_cffi` with `impersonate="chrome"` | **HTTP 200**, data returned |
 
 Node on Vercel cannot impersonate a browser's TLS handshake, so the fetch runs
@@ -123,11 +123,11 @@ the order for you, so that warning is where you decide.
 
 A worked example of the score, all three at the same 14-day average of ₹100:
 
-| ETF | Price vs avg | Cheapness | Weight / target | Gap | Allocation | Score |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | 5% below | 100 | 38.9% / 40% | +1.1pp | 54 | **77.1** |
-| B | 2% below | 40 | 10.0% / 30% | +20.0pp | 100 | 70.0 |
-| C | at it | 0 | 51.1% / 30% | −21.1pp | 0 | 0.0 |
+| ETF | Price vs avg | Cheapness | Weight / target |     Gap | Allocation |    Score |
+| --- | -----------: | --------: | --------------: | ------: | ---------: | -------: |
+| A   |     5% below |       100 |     38.9% / 40% |  +1.1pp |         54 | **77.1** |
+| B   |     2% below |        40 |     10.0% / 30% | +20.0pp |        100 |     70.0 |
+| C   |        at it |         0 |     51.1% / 30% | −21.1pp |          0 |      0.0 |
 
 A wins. Hold enough A to put it 18.8pp over target and its allocation marks
 drop to 0: it scores 50 on cheapness alone and B wins with 70.
@@ -145,7 +145,7 @@ Two gates, either of which discards the ETF:
 
 - **Absolute** — trading more than `max_premium_pct` (default 3%) above the
   reference. You would be paying well over what the underlying is worth.
-- **Relative** — the premium is above `premium_floor_pct` (default 0.75%) *and*
+- **Relative** — the premium is above `premium_floor_pct` (default 0.75%) _and_
   above the `max_premium_pctile` (default 90th) percentile of this ETF's own
   `premium_history`. Every ETF has its own baseline, so this is self-calibrating.
   It stays quiet until there are 60 samples.
@@ -172,7 +172,7 @@ index and currency drift.
    This creates the tables, the RLS policies, and seeds the allowlist with
    `vansh.gupta@storemink.com`. Change that seed line first if you want a
    different first user.
-3. **Project Settings → API** — copy the *Project URL* and the *anon public*
+3. **Project Settings → API** — copy the _Project URL_ and the _anon public_
    key. You need both in step 3.
 
 The file is a base schema followed by migrations, each safe to re-run. After
@@ -185,7 +185,7 @@ and leaves your data alone.
 ### 2. Google sign-in
 
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
-   create an **OAuth 2.0 Client ID** of type *Web application*.
+   create an **OAuth 2.0 Client ID** of type _Web application_.
 2. Under **Authorised redirect URIs**, add exactly:
    ```
    https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback
@@ -194,8 +194,8 @@ and leaves your data alone.
 3. In Supabase → **Authentication → Providers → Google**: enable it and paste
    the Client ID and Client Secret.
 4. In Supabase → **Authentication → URL Configuration**:
-   - *Site URL*: your Vercel URL (e.g. `https://etf-advisor.vercel.app`)
-   - *Redirect URLs*: add both
+   - _Site URL_: your Vercel URL (e.g. `https://etf-advisor.vercel.app`)
+   - _Redirect URLs_: add both
      ```
      https://YOUR-APP.vercel.app/auth/callback
      http://localhost:3000/auth/callback
@@ -233,6 +233,7 @@ The workflow lives at `.github/workflows/fetch-prices.yml` in the repo root.
    > The **anon** key will not work here. Under RLS it has read-only access to
    > `prices`, so the write fails. The job checks the key's role claim up front
    > and stops with a clear message rather than a confusing 401 later.
+
 3. **Actions tab → Fetch ETF prices → Run workflow** to populate the table
    immediately. Until you do, the dashboard will say there's no price data.
 
@@ -257,7 +258,8 @@ automatically because the job reads the watchlist from Supabase.
    write** on the repo (fine-grained) or the `workflow` scope (classic).
    `GITHUB_WORKFLOW_FILE` and `GITHUB_REF_NAME` default to `fetch-prices.yml`
    and `main`.
-4. Deploy, then go back and set Supabase's *Site URL* / *Redirect URLs* to the
+
+4. Deploy, then go back and set Supabase's _Site URL_ / _Redirect URLs_ to the
    real deployment URL.
 
 ### 6. Add more people
@@ -267,26 +269,26 @@ not listed can complete Google sign-in but is immediately signed back out and
 shown a refusal — and even if they held a session, Postgres returns them zero
 rows.
 
-The database refuses to delete the *last* allowed email, so you cannot lock
+The database refuses to delete the _last_ allowed email, so you cannot lock
 yourself out entirely.
 
 ---
 
 ## Using it
 
-| Page | What it does |
-| --- | --- |
-| **Advisor** | Runs the strategy: recommendation with its score breakdown, ranking, excluded ETFs and why, warnings, portfolio summary |
-| **Watchlist** | ETFs the advisor may recommend, each one's target allocation, and whether it can trade far from NAV. Use exact NSE symbols |
-| **Portfolio** | What you own, with average buy prices for P&L. Every watchlist ETF is listed, at 0 units until you buy it. **Record a buy** adds the units and works out the new average price; **Set totals** is for corrections and sells. Add ETFs *not* on the watchlist too — they count toward your total |
-| **Settings** | Light / dark / follow-the-phone theme, budget, premium limits, history and freshness limits, NSE holidays, limit buffer, and the email allowlist. The 50/50 score split is fixed in code |
+| Page          | What it does                                                                                                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Advisor**   | Runs the strategy: recommendation with its score breakdown, ranking, excluded ETFs and why, warnings, portfolio summary                                                                                                                                                                         |
+| **Watchlist** | ETFs the advisor may recommend, each one's target allocation, and whether it can trade far from NAV. Use exact NSE symbols                                                                                                                                                                      |
+| **Portfolio** | What you own, with average buy prices for P&L. Every watchlist ETF is listed, at 0 units until you buy it. **Record a buy** adds the units and works out the new average price; **Set totals** is for corrections and sells. Add ETFs _not_ on the watchlist too — they count toward your total |
+| **Settings**  | Light / dark / follow-the-phone theme, budget, premium limits, history and freshness limits, NSE holidays, limit buffer, and the email allowlist. The 50/50 score split is fixed in code                                                                                                        |
 
 Prices are whatever the last Action run wrote. The dashboard shows the newest
 session on file and when the fetcher last ran, and refuses to recommend
 anything once the data is more than `max_bar_age_sessions` NSE sessions behind
 — that usually means the scheduled job failed, so check the Actions tab.
 
-**On a phone**, open the site and use *Add to Home Screen* (Safari's share
+**On a phone**, open the site and use _Add to Home Screen_ (Safari's share
 sheet, or Chrome's menu). It installs with its own icon and opens full-screen
 with the bottom tab bar, like a native app. **Copy order** on the pick card
 puts `SYMBOL BUY qty @ price LIMIT` on the clipboard for pasting into Groww.

@@ -16,9 +16,7 @@ export async function GET(request: NextRequest) {
   const oauthError = searchParams.get("error_description") ?? searchParams.get("error");
 
   if (oauthError) {
-    return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent(oauthError)}`,
-    );
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(oauthError)}`);
   }
 
   if (!code) {
@@ -38,9 +36,7 @@ export async function GET(request: NextRequest) {
     } = await supabase.auth.getUser();
     const attempted = user?.email ?? "";
     await supabase.auth.signOut();
-    return NextResponse.redirect(
-      `${origin}/not-allowed?email=${encodeURIComponent(attempted)}`,
-    );
+    return NextResponse.redirect(`${origin}/not-allowed?email=${encodeURIComponent(attempted)}`);
   }
 
   // Only allow relative redirects — an attacker-supplied ?next must not be

@@ -37,20 +37,17 @@ export async function dispatchPriceFetch(): Promise<DispatchOutcome> {
   }
 
   try {
-    const res = await fetch(
-      `${API}/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
-          "X-GitHub-Api-Version": "2022-11-28",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ref }),
-        cache: "no-store",
+    const res = await fetch(`${API}/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify({ ref }),
+      cache: "no-store",
+    });
 
     // 204 No Content is the success case for workflow dispatch.
     if (res.status === 204) return { status: "dispatched" };

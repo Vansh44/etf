@@ -344,11 +344,7 @@ export function lastCompletedSession(now: number, holidays: ReadonlySet<string>)
 }
 
 /** Trading sessions strictly after `fromIso`, up to and including `toIso`. */
-export function sessionsBetween(
-  fromIso: string,
-  toIso: string,
-  holidays: ReadonlySet<string>,
-): number {
+export function sessionsBetween(fromIso: string, toIso: string, holidays: ReadonlySet<string>): number {
   if (fromIso >= toIso) return 0;
   let count = 0;
   let iso = shiftIso(fromIso, 1);
@@ -379,8 +375,7 @@ export function scoreCheapness(
     lastCloseIsToday?: boolean;
   } = {},
 ): CheapnessResult {
-  const completed =
-    opts.lastCloseIsToday && closes.length > 1 ? closes.slice(0, -1) : closes;
+  const completed = opts.lastCloseIsToday && closes.length > 1 ? closes.slice(0, -1) : closes;
   const recentAvg = mean(completed.slice(-CHEAPNESS_LOOKBACK));
 
   return {
@@ -432,11 +427,7 @@ export function scaleMarks(values: number[]): number[] {
  * `maxPremiumPct` is an absolute backstop for when history is short or the whole
  * distribution has drifted up.
  */
-export function premiumOverFairValue(
-  price: PriceData,
-  settings: Settings,
-  now: number,
-): PremiumResult {
+export function premiumOverFairValue(price: PriceData, settings: Settings, now: number): PremiumResult {
   const samples = price.premiumHistory ?? [];
 
   const base: PremiumResult = {
@@ -452,19 +443,14 @@ export function premiumOverFairValue(
   // ── preferred: intraday, currency-adjusted iNAV ──
   if (price.inav !== null && Number.isFinite(price.inav) && price.inav > 0) {
     const struck = price.inavAt ? Date.parse(price.inavAt) : NaN;
-    const ageMinutes = Number.isFinite(struck)
-      ? Math.floor((now - struck) / 60_000)
-      : null;
+    const ageMinutes = Number.isFinite(struck) ? Math.floor((now - struck) / 60_000) : null;
 
     if (ageMinutes === null || ageMinutes <= settings.maxInavAgeMinutes) {
       const premiumPct = ((price.livePrice - price.inav) / price.inav) * 100;
       return {
         ...base,
         premiumPct,
-        premiumPctile:
-          samples.length >= MIN_PREMIUM_HISTORY
-            ? percentileOf(samples, premiumPct)
-            : null,
+        premiumPctile: samples.length >= MIN_PREMIUM_HISTORY ? percentileOf(samples, premiumPct) : null,
         premiumSource: "inav",
         referenceValue: price.inav,
         referenceAt: price.inavAt,
@@ -487,10 +473,7 @@ export function premiumOverFairValue(
     return {
       ...base,
       premiumPct,
-      premiumPctile:
-        samples.length >= MIN_PREMIUM_HISTORY
-          ? percentileOf(samples, premiumPct)
-          : null,
+      premiumPctile: samples.length >= MIN_PREMIUM_HISTORY ? percentileOf(samples, premiumPct) : null,
       premiumSource: "nav",
       referenceValue: price.nav,
       referenceAt: price.navDate,
@@ -501,11 +484,7 @@ export function premiumOverFairValue(
 }
 
 /** null when the premium is acceptable, otherwise the reason to discard. */
-export function premiumVerdict(
-  premium: PremiumResult,
-  settings: Settings,
-  premiumSensitive: boolean,
-): string | null {
+export function premiumVerdict(premium: PremiumResult, settings: Settings, premiumSensitive: boolean): string | null {
   if (premium.premiumPct === null) {
     // Fail closed only where the price can genuinely detach from NAV.
     return premiumSensitive
@@ -541,11 +520,7 @@ export function premiumVerdict(
 
 // ─── sizing ─────────────────────────────────────────────────────────────────
 
-export function sizeOrder(
-  livePrice: number,
-  budget: number,
-  limitBufferPct: number,
-): OrderSize {
+export function sizeOrder(livePrice: number, budget: number, limitBufferPct: number): OrderSize {
   const raw = livePrice * (1 + limitBufferPct / 100);
   const limitPrice = Math.round(raw / NSE_TICK) * NSE_TICK;
   const rounded = Number(limitPrice.toFixed(2));
@@ -597,13 +572,10 @@ export function runStrategy(input: StrategyInput): StrategyResult {
     const f = Date.parse(price.fetchedAt);
     if (Number.isFinite(f) && (newestFetch === null || f > newestFetch)) newestFetch = f;
   }
-  const latestBar =
-    latestBarMs === null ? null : new Date(latestBarMs).toISOString().slice(0, 10);
+  const latestBar = latestBarMs === null ? null : new Date(latestBarMs).toISOString().slice(0, 10);
   const expectedSession = lastCompletedSession(now, holidays);
-  const sessionsBehind =
-    latestBar === null ? null : sessionsBetween(latestBar, expectedSession, holidays);
-  const missedSession =
-    sessionsBehind !== null && sessionsBehind > settings.maxBarAgeSessions;
+  const sessionsBehind = latestBar === null ? null : sessionsBetween(latestBar, expectedSession, holidays);
+  const missedSession = sessionsBehind !== null && sessionsBehind > settings.maxBarAgeSessions;
 
   const freshness: Freshness = {
     fetchedAt: newestFetch === null ? null : new Date(newestFetch).toISOString(),
@@ -615,9 +587,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
   };
 
   // ── portfolio table ──
-  const tableSymbols = Array.from(
-    new Set([...holdings.map((h) => h.symbol), ...watchSymbols]),
-  ).sort();
+  const tableSymbols = Array.from(new Set([...holdings.map((h) => h.symbol), ...watchSymbols])).sort();
   const unitsOf = new Map(holdings.map((h) => [h.symbol, h.units]));
 
   let total = 0;
@@ -651,9 +621,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
   // Its value falls out of `total`, which inflates every other symbol's weight,
   // which shrinks every gapPct, which skews every gap mark. The recommendation
   // would be confidently wrong with nothing on screen to say so. Refuse.
-  const unpricedHoldings = rows
-    .filter((r) => r.units > 0 && !r.priced)
-    .map((r) => r.symbol);
+  const unpricedHoldings = rows.filter((r) => r.units > 0 && !r.priced).map((r) => r.symbol);
 
   // ── targets must sum to ~100 or every gap is biased ──
   // Only once any are set: with none, every gap is zero and nothing is skewed.
@@ -757,8 +725,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
   ranked.sort((a, b) => b.finalScore - a.finalScore);
 
   // ── 7. recommend — only once every integrity gate clears ──
-  const canRecommend =
-    !missedSession && unpricedHoldings.length === 0 && !targetsUnusable;
+  const canRecommend = !missedSession && unpricedHoldings.length === 0 && !targetsUnusable;
   const top = canRecommend ? ranked[0] : undefined;
 
   let recommendation: Recommendation | null = null;
@@ -796,8 +763,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
     } else if (prices.size === 0) {
       blockedReason = "No price data stored yet. Run the fetcher.";
     } else {
-      blockedReason =
-        "Nothing eligible: every watchlist ETF was excluded — see the reasons below.";
+      blockedReason = "Nothing eligible: every watchlist ETF was excluded — see the reasons below.";
     }
   }
 

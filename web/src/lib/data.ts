@@ -51,10 +51,7 @@ export async function getWatchlist(): Promise<WatchlistItem[]> {
 
 export async function getHoldings(): Promise<Holding[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("holdings")
-    .select("symbol, units, avg_price")
-    .order("symbol");
+  const { data } = await supabase.from("holdings").select("symbol, units, avg_price").order("symbol");
 
   return (data ?? []).map((row) => ({
     symbol: row.symbol as string,
@@ -108,9 +105,6 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getAllowedEmails(): Promise<AllowedEmail[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("allowed_emails")
-    .select("email, added_by, added_at")
-    .order("added_at");
+  const { data } = await supabase.from("allowed_emails").select("email, added_by, added_at").order("added_at");
   return data ?? [];
 }

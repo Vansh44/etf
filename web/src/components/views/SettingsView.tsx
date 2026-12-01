@@ -53,8 +53,8 @@ export function SettingsView({ settings, emails, me, theme }: SettingsData) {
           </div>
         </div>
         <p className="border-t border-hairline px-4 py-3 text-xs leading-relaxed text-ink-2 sm:px-5">
-          Each is marked 0–100 against the other eligible ETFs; the highest total is the pick. The split is fixed
-          in code — the settings below decide what gets bought and what gets refused.
+          Each is marked 0–100 against the other eligible ETFs; the highest total is the pick. The split is fixed in
+          code — the settings below decide what gets bought and what gets refused.
         </p>
       </Card>
 
@@ -168,8 +168,8 @@ export function SettingsView({ settings, emails, me, theme }: SettingsData) {
                 NSE holidays
               </label>
               <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
-                One date per line (yyyy-mm-dd), from the NSE holiday circular. A missing one reads as a skipped
-                session and can block a run.
+                One date per line (yyyy-mm-dd), from the NSE holiday circular. A missing one reads as a skipped session
+                and can block a run.
               </p>
               <textarea
                 id="nse_holidays"

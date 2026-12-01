@@ -56,8 +56,7 @@ export type AdvisorData = {
 const share = (weight: number) => `${(weight * 100).toFixed(0)}%`;
 
 /** "2.3% below" / "1.1% above" — where the price sits against its recent average. */
-const vsAverage = (belowPct: number) =>
-  `${Math.abs(belowPct).toFixed(1)}% ${belowPct >= 0 ? "below" : "above"}`;
+const vsAverage = (belowPct: number) => `${Math.abs(belowPct).toFixed(1)}% ${belowPct >= 0 ? "below" : "above"}`;
 
 const signedPts = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}pp`;
 
@@ -65,9 +64,7 @@ export function AdvisorView({ result, totals, heldUnits, hasPrices, canFetch, ba
   const { recommendation: pick, ranked, excluded, freshness, warnings, settings } = result;
   const link = (href: string) => `${base}${href}`;
 
-  const status = freshness.fetchedAt
-    ? `Prices updated ${istStamp(freshness.fetchedAt)}`
-    : "No prices stored yet";
+  const status = freshness.fetchedAt ? `Prices updated ${istStamp(freshness.fetchedAt)}` : "No prices stored yet";
 
   const portfolio = totals.current > 0 && <PortfolioCard totals={totals} href={link("/portfolio")} />;
 
@@ -125,8 +122,8 @@ export function AdvisorView({ result, totals, heldUnits, hasPrices, canFetch, ba
 
       <p className="px-1 pt-2 text-xs leading-relaxed text-ink-2">
         Prices from Yahoo Finance, NAVs from AMFI and NSE, via the scheduled fetcher
-        {freshness.latestBar && <> · latest session {shortDate(freshness.latestBar)}</>}. This tool reports
-        numbers, places no orders, and is not financial advice.
+        {freshness.latestBar && <> · latest session {shortDate(freshness.latestBar)}</>}. This tool reports numbers,
+        places no orders, and is not financial advice.
       </p>
     </Page>
   );
@@ -145,8 +142,8 @@ export function AdvisorEmpty({ base = "" }: { base?: string }) {
             </Link>
           }
         >
-          Add the ETFs you want to buy on the Watchlist, and what you already own on Portfolio. The advisor
-          picks one to buy each time you run it.
+          Add the ETFs you want to buy on the Watchlist, and what you already own on Portfolio. The advisor picks one to
+          buy each time you run it.
         </EmptyState>
       </Card>
     </Page>
@@ -180,9 +177,7 @@ function PickCard({
             <Pill tone="gain">BUY</Pill>
             <Eyebrow>Today&apos;s pick</Eyebrow>
           </div>
-          <span className="text-xs text-ink-2">
-            top of {eligible} eligible
-          </span>
+          <span className="text-xs text-ink-2">top of {eligible} eligible</span>
         </div>
 
         <div className="mt-3 flex items-end justify-between gap-4">
@@ -209,7 +204,9 @@ function PickCard({
           <div className="mt-3 flex gap-2.5 rounded-xl bg-warn-soft px-3.5 py-3 text-[13px] leading-relaxed">
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
             <p>
-              <strong className="font-semibold">₹{rupee0(-pick.leftover)} over your ₹{rupee0(budget)} budget.</strong>{" "}
+              <strong className="font-semibold">
+                ₹{rupee0(-pick.leftover)} over your ₹{rupee0(budget)} budget.
+              </strong>{" "}
               <span className="text-ink-2">
                 One unit of {pick.symbol} costs more than the budget, so this is the minimum order of one unit.
               </span>
@@ -296,17 +293,7 @@ function TicketCell({ label, value, warn = false }: { label: string; value: stri
   );
 }
 
-function ScoreLine({
-  label,
-  weight,
-  marks,
-  detail,
-}: {
-  label: string;
-  weight: string;
-  marks: number;
-  detail: string;
-}) {
+function ScoreLine({ label, weight, marks, detail }: { label: string; weight: string; marks: number; detail: string }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">

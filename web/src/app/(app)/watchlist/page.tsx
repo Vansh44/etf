@@ -20,7 +20,10 @@ export default async function WatchlistPage() {
   const watchSymbols = new Set(items.map((i) => i.symbol));
 
   // Holdings and prices only to show each ETF's weight beside its target.
-  const { data: prices } = pricesFor(stored, holdings.map((h) => h.symbol));
+  const { data: prices } = pricesFor(
+    stored,
+    holdings.map((h) => h.symbol),
+  );
   const { rows } = valuePortfolio(holdings, prices, watchSymbols);
 
   return <WatchlistView items={items} weights={new Map(rows.map((r) => [r.symbol, r.weight]))} />;

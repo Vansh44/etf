@@ -74,10 +74,12 @@ export async function checkRun(since: string | null): Promise<{ fresh: boolean; 
   return { fresh, at };
 }
 
-
 /** NSE symbols are uppercase with no spaces. Normalise before it hits Postgres. */
 function normaliseSymbol(raw: FormDataEntryValue | null): string {
-  return String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
 }
 
 function friendly(error: { message: string; code?: string }): string {
@@ -204,10 +206,9 @@ export async function upsertHolding(formData: FormData): Promise<ActionResult> {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("holdings").upsert(
-    { symbol, units, avg_price: avgPrice, updated_at: new Date().toISOString() },
-    { onConflict: "symbol" },
-  );
+  const { error } = await supabase
+    .from("holdings")
+    .upsert({ symbol, units, avg_price: avgPrice, updated_at: new Date().toISOString() }, { onConflict: "symbol" });
   if (error) return { ok: false, error: friendly(error) };
 
   revalidatePath("/portfolio");
@@ -247,10 +248,12 @@ export async function recordBuy(formData: FormData): Promise<ActionResult> {
     price,
   );
 
-  const { error } = await supabase.from("holdings").upsert(
-    { symbol, units: next.units, avg_price: next.avgPrice, updated_at: new Date().toISOString() },
-    { onConflict: "symbol" },
-  );
+  const { error } = await supabase
+    .from("holdings")
+    .upsert(
+      { symbol, units: next.units, avg_price: next.avgPrice, updated_at: new Date().toISOString() },
+      { onConflict: "symbol" },
+    );
   if (error) return { ok: false, error: friendly(error) };
 
   revalidatePath("/portfolio");
@@ -329,10 +332,7 @@ export async function updateSettings(formData: FormData): Promise<ActionResult> 
       !Number.isInteger(maxInavAgeMinutes) || maxInavAgeMinutes < 5 || maxInavAgeMinutes > 1440,
       "Max iNAV age must be a whole number of minutes between 5 and 1440.",
     ],
-    [
-      badHoliday !== undefined,
-      `"${badHoliday}" is not an ISO date — NSE holidays must be yyyy-mm-dd, one per line.`,
-    ],
+    [badHoliday !== undefined, `"${badHoliday}" is not an ISO date — NSE holidays must be yyyy-mm-dd, one per line.`],
   ];
   const firstProblem = problems.find(([bad]) => bad);
   if (firstProblem) return { ok: false, error: firstProblem[1] };
@@ -365,7 +365,9 @@ export async function updateSettings(formData: FormData): Promise<ActionResult> 
 //  ALLOWED EMAILS
 // ─────────────────────────────────────────────
 export async function addAllowedEmail(formData: FormData): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "That doesn't look like an email address." };
   }
@@ -375,9 +377,7 @@ export async function addAllowedEmail(formData: FormData): Promise<ActionResult>
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase
-    .from("allowed_emails")
-    .insert({ email, added_by: user?.email ?? null });
+  const { error } = await supabase.from("allowed_emails").insert({ email, added_by: user?.email ?? null });
   if (error) return { ok: false, error: friendly(error) };
 
   revalidatePath("/settings");
@@ -385,7 +385,9 @@ export async function addAllowedEmail(formData: FormData): Promise<ActionResult>
 }
 
 export async function removeAllowedEmail(formData: FormData): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
 
   const supabase = await createClient();
   const { error } = await supabase.from("allowed_emails").delete().eq("email", email);

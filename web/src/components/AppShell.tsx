@@ -6,15 +6,7 @@ import { RunProvider } from "@/components/RunButton";
  * so nothing hides under the bar (64px plus the iOS home-indicator inset).
  * It also holds the Refresh run, so a fetch carries on across tabs.
  */
-export function AppShell({
-  email,
-  base,
-  children,
-}: {
-  email: string;
-  base?: string;
-  children: React.ReactNode;
-}) {
+export function AppShell({ email, base, children }: { email: string; base?: string; children: React.ReactNode }) {
   return (
     <>
       <Nav email={email} base={base} />
@@ -26,13 +18,7 @@ export function AppShell({
 }
 
 /** Page width and spacing, shared so every screen lines up with the header. */
-export function Page({
-  children,
-  width = "wide",
-}: {
-  children: React.ReactNode;
-  width?: "wide" | "narrow";
-}) {
+export function Page({ children, width = "wide" }: { children: React.ReactNode; width?: "wide" | "narrow" }) {
   return (
     <main
       className={`mx-auto space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-6 ${

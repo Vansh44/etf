@@ -1,0 +1,8 @@
+# Tools for CI's Python and workflow checks (.github/workflows/ci.yml).
+# Not needed to run anything — the fetcher's own dependencies are in
+# scripts/requirements.txt. Pinned exactly so CI and a local run agree.
+#
+#   pip install -r requirements-dev.txt
+#   ruff check . && ruff format --check . && actionlint
+ruff==0.17.6
+actionlint-py==1.7.12.25

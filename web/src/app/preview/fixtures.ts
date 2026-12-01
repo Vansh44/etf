@@ -9,13 +9,7 @@
  */
 
 import type { AllowedEmail, Holding, WatchlistItem } from "@/lib/data";
-import {
-  DEFAULT_SETTINGS,
-  lastCompletedSession,
-  runStrategy,
-  type PriceData,
-  type Settings,
-} from "@/lib/strategy";
+import { DEFAULT_SETTINGS, lastCompletedSession, runStrategy, type PriceData, type Settings } from "@/lib/strategy";
 import { valuePortfolio } from "@/lib/valuation";
 
 export type PreviewState = "default" | "nobuy" | "overbudget" | "stale" | "warn" | "empty";
@@ -33,7 +27,12 @@ const WATCHLIST: WatchlistItem[] = [
   { symbol: "INFRAIETF", name: "ICICI Prudential Nifty Infrastructure ETF", targetPct: 15, premiumSensitive: false },
   { symbol: "MAKEINDIA", name: "Mirae Asset Nifty India Manufacturing ETF", targetPct: 15, premiumSensitive: false },
   { symbol: "MODEFENCE", name: "Motilal Oswal Nifty India Defence ETF", targetPct: 15, premiumSensitive: false },
-  { symbol: "MOMIDMTM", name: "Motilal Oswal Nifty Midcap 150 Momentum 50 ETF", targetPct: 20, premiumSensitive: false },
+  {
+    symbol: "MOMIDMTM",
+    name: "Motilal Oswal Nifty Midcap 150 Momentum 50 ETF",
+    targetPct: 20,
+    premiumSensitive: false,
+  },
   { symbol: "MON100", name: "Motilal Oswal NASDAQ 100 ETF", targetPct: 10, premiumSensitive: true },
 ];
 
@@ -134,7 +133,9 @@ function buildPrices(state: PreviewState, now: number): Map<string, PriceData> {
       inav: symbol === "MON100" ? Number((livePrice / 1.008).toFixed(4)) : null,
       inavAt: symbol === "MON100" ? new Date(now - 20 * 60_000).toISOString() : null,
       premiumHistory:
-        symbol === "MON100" ? Array.from({ length: 120 }, (_, i) => Number((0.3 + ((i * 37) % 100) / 90).toFixed(3))) : [],
+        symbol === "MON100"
+          ? Array.from({ length: 120 }, (_, i) => Number((0.3 + ((i * 37) % 100) / 90).toFixed(3)))
+          : [],
       fetchedAt,
     });
   }

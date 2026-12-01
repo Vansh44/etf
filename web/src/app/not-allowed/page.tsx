@@ -2,11 +2,7 @@ import Link from "next/link";
 import { BlockIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui";
 
-export default async function NotAllowedPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ email?: string }>;
-}) {
+export default async function NotAllowedPage({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const { email } = await searchParams;
 
   return (

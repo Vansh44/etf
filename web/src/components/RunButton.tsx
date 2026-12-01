@@ -191,11 +191,7 @@ function RunStrip({ hasPrices, status, stale, canFetch }: RunBarProps) {
             {!busy && stale && <span className="sr-only"> (out of date)</span>}
           </span>
         </p>
-        <button
-          onClick={run}
-          disabled={busy}
-          className={`${buttonClass("secondary", "sm")} shrink-0 rounded-full`}
-        >
+        <button onClick={run} disabled={busy} className={`${buttonClass("secondary", "sm")} shrink-0 rounded-full`}>
           <RefreshIcon className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
           {busy ? "Running" : hasPrices ? "Refresh" : "Fetch prices"}
         </button>
@@ -204,9 +200,7 @@ function RunStrip({ hasPrices, status, stale, canFetch }: RunBarProps) {
       {!busy && state.phase === "ready" && state.note && (
         <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-ink-2">
           {state.note}
-          {!canFetch && (
-            <> Set GITHUB_TOKEN and GITHUB_REPO in Vercel and Refresh will fetch new prices too.</>
-          )}
+          {!canFetch && <> Set GITHUB_TOKEN and GITHUB_REPO in Vercel and Refresh will fetch new prices too.</>}
         </p>
       )}
 

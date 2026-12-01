@@ -30,8 +30,7 @@ export type PortfolioData = {
   totals: PortfolioTotals;
 };
 
-const TABLE_COLUMNS =
-  "lg:grid-cols-[minmax(0,1.4fr)_4rem_5.5rem_5.5rem_6.5rem_6.5rem_7.5rem_6rem_1.25rem]";
+const TABLE_COLUMNS = "lg:grid-cols-[minmax(0,1.4fr)_4rem_5.5rem_5.5rem_6.5rem_6.5rem_7.5rem_6rem_1.25rem]";
 
 export function PortfolioView({ rows, totals }: PortfolioData) {
   const hasBasis = totals.invested > 0;
@@ -42,9 +41,7 @@ export function PortfolioView({ rows, totals }: PortfolioData) {
       <Card>
         <div className="p-4 sm:p-6">
           <Eyebrow>Current value</Eyebrow>
-          <p className="figure mt-1.5 text-[40px] font-semibold leading-none sm:text-5xl">
-            ₹{rupee0(totals.current)}
-          </p>
+          <p className="figure mt-1.5 text-[40px] font-semibold leading-none sm:text-5xl">₹{rupee0(totals.current)}</p>
           <div className="mt-2.5 flex items-baseline gap-1.5">
             <Delta value={totals.dayChange} pct={totals.dayChangePct} />
             <span className="text-xs text-ink-2">today</span>
@@ -71,9 +68,9 @@ export function PortfolioView({ rows, totals }: PortfolioData) {
               {totals.countWithoutBasis > 0 && (
                 <p>
                   {totals.countWithoutBasis} holding{totals.countWithoutBasis > 1 ? "s" : ""} worth ₹
-                  {rupee0(totals.currentWithoutBasis)} {totals.countWithoutBasis > 1 ? "have" : "has"} no average
-                  price, so {totals.countWithoutBasis > 1 ? "they count" : "it counts"} toward current value but not
-                  Invested or returns.
+                  {rupee0(totals.currentWithoutBasis)} {totals.countWithoutBasis > 1 ? "have" : "has"} no average price,
+                  so {totals.countWithoutBasis > 1 ? "they count" : "it counts"} toward current value but not Invested
+                  or returns.
                 </p>
               )}
               {totals.countUnpriced > 0 && (
@@ -142,9 +139,7 @@ function HoldingRow({ row }: { row: HoldingValuation }) {
               Qty {row.units}
               {avg !== null && <> · Avg {rupee(avg)}</>}
             </span>
-            <span className={`tnum font-semibold ${pnlTone}`}>
-              {row.pnlPct === null ? "—" : signedPct(row.pnlPct)}
-            </span>
+            <span className={`tnum font-semibold ${pnlTone}`}>{row.pnlPct === null ? "—" : signedPct(row.pnlPct)}</span>
           </div>
           <div className="mt-1 flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">

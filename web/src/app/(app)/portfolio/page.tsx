@@ -18,10 +18,7 @@ export default async function PortfolioPage() {
   if (!allowed) return <NotAllowedNotice />;
 
   const watchSymbols = new Set(watchlist.map((w) => w.symbol));
-  const { data: prices } = pricesFor(
-    stored,
-    Array.from(new Set([...holdings.map((h) => h.symbol), ...watchSymbols])),
-  );
+  const { data: prices } = pricesFor(stored, Array.from(new Set([...holdings.map((h) => h.symbol), ...watchSymbols])));
   const { rows, totals } = valuePortfolio(holdings, prices, watchSymbols);
 
   return <PortfolioView rows={rows} totals={totals} />;
