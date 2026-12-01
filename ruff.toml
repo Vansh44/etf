@@ -1,0 +1,20 @@
+# Lint and format settings for the repo's Python: the price fetcher
+# (scripts/fetch_prices.py) and the original command-line advisor.
+#
+# The ruff version is pinned in requirements-dev.txt, which CI installs. Ruff's
+# default rule set grows between releases, so upgrading it is a deliberate step.
+
+# The fetcher runs on 3.11 in GitHub Actions; the command-line advisor on 3.10
+# locally (.python-version). Lint against the older of the two.
+target-version = "py310"
+# Same width as the web app's Prettier config.
+line-length = 120
+
+[lint]
+ignore = [
+  # Blind `except Exception`. Every one in this repo is deliberate: the fetcher
+  # treats each data source as best-effort, logs the failure and carries on, so
+  # one source being down never stops the others being written. S110 and S112
+  # stay on, so an except that silently swallows an error still fails.
+  "BLE001",
+]

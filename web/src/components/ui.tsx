@@ -97,11 +97,7 @@ export function Card({
   className?: string;
   as?: "section" | "div";
 }) {
-  return (
-    <Tag className={`rounded-2xl border border-hairline bg-surface shadow-card ${className}`}>
-      {children}
-    </Tag>
-  );
+  return <Tag className={`rounded-2xl border border-hairline bg-surface shadow-card ${className}`}>{children}</Tag>;
 }
 
 export function CardHeader({
@@ -121,9 +117,7 @@ export function CardHeader({
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
           {title}
           {count !== undefined && (
-            <span className="tnum rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-ink-2">
-              {count}
-            </span>
+            <span className="tnum rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-ink-2">{count}</span>
           )}
         </h2>
         {hint && <p className="mt-0.5 text-xs leading-relaxed text-ink-2">{hint}</p>}
@@ -135,11 +129,7 @@ export function CardHeader({
 
 /** Small uppercase label above a value or a group. */
 export function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <p className={`text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2 ${className}`}>
-      {children}
-    </p>
-  );
+  return <p className={`text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2 ${className}`}>{children}</p>;
 }
 
 // ─── values ─────────────────────────────────────────────────────────────────
@@ -170,9 +160,7 @@ export function Delta({
 
   return (
     <span
-      className={`tnum inline-flex items-baseline gap-1 font-semibold ${sizeClass} ${
-        up ? "text-gain" : "text-loss"
-      }`}
+      className={`tnum inline-flex items-baseline gap-1 font-semibold ${sizeClass} ${up ? "text-gain" : "text-loss"}`}
     >
       <span aria-hidden="true" className="text-[0.75em]">
         {up ? "▲" : "▼"}

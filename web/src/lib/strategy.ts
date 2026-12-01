@@ -7,20 +7,31 @@
  *   1. DATA FRESHNESS  refuse everything if prices lag the last completed NSE
  *                      session; exclude any symbol behind the newest bar
  *   2. HISTORY         need `minCandles` daily closes
- *   3. PREMIUM         price unusually far above iNAV -> discard
+ *   3. PREMIUM         limit price too far above iNAV / NAV, or market price
+ *                      unusually far above it for this ETF -> discard
  *   4. SIZING          as many whole units as fit the budget — and never fewer
  *                      than one, even when one unit costs more than the budget
- *   5. MARKS           two metrics, each marked 0-100 against the ETFs still in
- *                      the running:
+ *   5. MARKS           two metrics, each marked 0-100 on a FIXED scale:
  *                        cheapness  how far below its own 14-day average it
- *                                   trades — the deepest discount gets 100
- *                        gap        target minus current weight — the most
- *                                   underweight gets 100
+ *                                   trades: 5% below = 100, at it = 50,
+ *                                   5% above = 0
+ *                        gap        target minus current weight: 20pp under
+ *                                   target = 100, on it = 50, 20pp over = 0.
+ *                                   Once any targets are set, an ETF without
+ *                                   one is held to 0%
  *   6. SCORE           final = 0.5 x cheapness marks + 0.5 x gap marks
- *   7. RECOMMEND       the highest score
+ *   7. RECOMMEND       the highest score; a tie goes to the more underweight
  *
- * Marks are RELATIVE: they say how an ETF compares with the others eligible
- * today, not how cheap it is in any absolute sense.
+ * Marks are ABSOLUTE: an ETF's marks depend only on its own price and weight,
+ * never on which other ETFs happen to be eligible today. They used to be
+ * relative (best of the field = 100, worst = 0), which made a 0.02% price
+ * difference worth as much as a 25pp allocation gap, turned every two-ETF
+ * trade-off into an exact 50-50 tie settled alphabetically, and let an ETF
+ * that was never going to be picked decide which of the others won.
+ *
+ * The two full-marks distances set the exchange rate between the halves:
+ * 1% of discount is worth 10 cheapness marks, 1pp of gap 2.5 allocation marks,
+ * so being 1% further below average is worth being 4pp further under target.
  *
  * The budget never removes an ETF from the running. A pick whose single unit
  * costs more than the budget is still recommended, as one unit, and flagged
@@ -28,9 +39,10 @@
  * that flag — not a silent skip to the next ETF — is the safeguard.
  *
  * Cheapness is a raw percentage, so ETFs that swing further (MON100, small
- * caps) take the top cheapness marks more often than steady ones. The gap half
- * is what stops that from concentrating the portfolio: every purchase pushes
- * the bought ETF's weight up and its gap marks down.
+ * caps) earn high cheapness marks more often than steady ones. Two things stop
+ * that from concentrating the portfolio: marks stop at 100, so a crash counts
+ * no more than a 5% dip, and every purchase pushes the bought ETF's weight up
+ * and its gap marks down.
  *
  * All dates and times are Asia/Kolkata. The NSE is the only clock that matters.
  */
@@ -87,8 +99,22 @@ export const CHEAPNESS_WEIGHT = 0.5;
 /** Share of the final score that comes from the allocation-gap marks. */
 export const GAP_WEIGHT = 0.5;
 
-/** What every candidate gets on a metric where they are all level. */
+/** Marks for sitting exactly at the 14-day average, or exactly on target. */
 export const NEUTRAL_MARKS = 50;
+
+/**
+ * Percent below the 14-day average that earns full cheapness marks. The same
+ * distance above it earns 0. Beyond either end the marks stop.
+ */
+export const CHEAPNESS_FULL_MARKS_PCT = 5;
+/**
+ * Percentage points under target that earn full allocation marks. The same
+ * distance over target earns 0. Beyond either end the marks stop.
+ */
+export const GAP_FULL_MARKS_PP = 20;
+
+/** Two scores closer than this are a tie, not float noise to rank on. */
+const SCORE_TIE_TOLERANCE = 1e-9;
 
 export const NSE_TICK = 0.01; // NSE cash-segment tick size
 
@@ -166,8 +192,17 @@ export type CheapnessResult = {
 export type PremiumSource = "inav" | "nav";
 
 export type PremiumResult = {
-  /** (price - fair value) / fair value, percent. null when unjudgeable. */
+  /**
+   * (live price - fair value) / fair value, percent. null when unjudgeable.
+   * The percentile gate ranks this one: it is like-for-like with
+   * `premiumHistory`, which is built from market closes.
+   */
   premiumPct: number | null;
+  /**
+   * (limit price - fair value) / fair value, percent: the most over fair value
+   * the order can actually pay. The absolute `maxPremiumPct` cap judges this.
+   */
+  limitPremiumPct: number | null;
   /** Where today's premium ranks in this ETF's own history. */
   premiumPctile: number | null;
   premiumSource: PremiumSource | null;
@@ -203,13 +238,21 @@ export type Candidate = {
   symbol: string;
   name: string;
   livePrice: number;
+  /**
+   * The target the gap is measured against. An ETF with no target of its own,
+   * while other ETFs have targets, is held to 0% (`targetImplied`): those
+   * targets already sum to the whole portfolio. null only when no ETF has a
+   * target at all.
+   */
   targetPct: number | null;
+  /** True when `targetPct` is the 0% an untargeted ETF is held to, not one you set. */
+  targetImplied: boolean;
   currentPct: number;
-  /** target - current, percentage points. Positive = underweight. 0 with no target. */
+  /** target - current, percentage points. Positive = underweight. 0 when no ETF has a target. */
   gapPct: number;
-  /** 0-100 against the other candidates; the deepest discount gets 100. */
+  /** 0-100 on a fixed scale: CHEAPNESS_FULL_MARKS_PCT below average = 100, at it = 50. */
   cheapnessMarks: number;
-  /** 0-100 against the other candidates; the most underweight gets 100. */
+  /** 0-100 on a fixed scale: GAP_FULL_MARKS_PP under target = 100, on it = 50. */
   gapMarks: number;
   /** CHEAPNESS_WEIGHT x cheapnessMarks + GAP_WEIGHT x gapMarks. The ranking sorts on this. */
   finalScore: number;
@@ -344,11 +387,7 @@ export function lastCompletedSession(now: number, holidays: ReadonlySet<string>)
 }
 
 /** Trading sessions strictly after `fromIso`, up to and including `toIso`. */
-export function sessionsBetween(
-  fromIso: string,
-  toIso: string,
-  holidays: ReadonlySet<string>,
-): number {
+export function sessionsBetween(fromIso: string, toIso: string, holidays: ReadonlySet<string>): number {
   if (fromIso >= toIso) return 0;
   let count = 0;
   let iso = shiftIso(fromIso, 1);
@@ -379,8 +418,7 @@ export function scoreCheapness(
     lastCloseIsToday?: boolean;
   } = {},
 ): CheapnessResult {
-  const completed =
-    opts.lastCloseIsToday && closes.length > 1 ? closes.slice(0, -1) : closes;
+  const completed = opts.lastCloseIsToday && closes.length > 1 ? closes.slice(0, -1) : closes;
   const recentAvg = mean(completed.slice(-CHEAPNESS_LOOKBACK));
 
   return {
@@ -391,18 +429,36 @@ export function scoreCheapness(
 }
 
 /**
- * Marks out of 100 against the other candidates: the highest value gets 100,
- * the lowest 0, and the rest in proportion to where they fall between. When
- * every value is the same the metric cannot separate anyone, so all get
- * NEUTRAL_MARKS — which also covers a single candidate.
+ * Marks out of 100 on a fixed scale: a value of 0 earns NEUTRAL_MARKS,
+ * `fullScale` or more earns 100, `-fullScale` or less earns 0, and anything
+ * between is linear. The result depends on this one value alone — never on
+ * what the other candidates scored.
  */
-export function scaleMarks(values: number[]): number[] {
-  if (values.length === 0) return [];
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  // Not `hi === lo`: a spread of float noise would otherwise be stretched to 0-100.
-  if (hi - lo < 1e-9) return values.map(() => NEUTRAL_MARKS);
-  return values.map((v) => ((v - lo) / (hi - lo)) * 100);
+export function fixedMarks(value: number, fullScale: number): number {
+  const marks = NEUTRAL_MARKS + (value / fullScale) * (100 - NEUTRAL_MARKS);
+  return Math.min(100, Math.max(0, marks));
+}
+
+/** Cheapness marks for a price `belowAvgPct` percent under its 14-day average. */
+export function markCheapness(belowAvgPct: number): number {
+  return fixedMarks(belowAvgPct, CHEAPNESS_FULL_MARKS_PCT);
+}
+
+/** Allocation marks for an ETF `gapPct` percentage points under its target. */
+export function markGap(gapPct: number): number {
+  return fixedMarks(gapPct, GAP_FULL_MARKS_PP);
+}
+
+/**
+ * Highest score first. Marks stop at 0 and 100, so exact ties are possible,
+ * and they must not fall to watchlist order — that is alphabetical, which says
+ * nothing about which ETF to buy. A tie goes to the more underweight ETF, then
+ * to the deeper raw discount, then to the symbol so the order is never random.
+ */
+export function byScore(a: Candidate, b: Candidate): number {
+  const diff = b.finalScore - a.finalScore;
+  if (Math.abs(diff) > SCORE_TIE_TOLERANCE) return diff;
+  return b.gapPct - a.gapPct || b.belowAvgPct - a.belowAvgPct || a.symbol.localeCompare(b.symbol);
 }
 
 // ─── premium over fair value ────────────────────────────────────────────────
@@ -431,16 +487,27 @@ export function scaleMarks(values: number[]): number[] {
  * NIFTYBEES's 97th percentile and still be completely harmless.
  * `maxPremiumPct` is an absolute backstop for when history is short or the whole
  * distribution has drifted up.
+ *
+ * WHY THE CAP USES THE LIMIT PRICE AND THE PERCENTILE DOESN'T.
+ * The cap asks "how much over the underlying could this order pay?", and the
+ * order can fill anywhere up to its limit, `limitBufferPct` above live. The
+ * percentile asks "is the market premium unusual for this ETF?", and its
+ * history is built from market closes, so it ranks the live-price premium —
+ * adding the buffer there would push every ETF up the ranking.
+ *
+ * WHY AN UNDATED REFERENCE IS REFUSED.
+ * Freshness is the whole point of the reference. An iNAV or NAV with no usable
+ * date could be from any session, so it is treated like a stale one: skipped
+ * for the next reference, and finally reported as uncheckable — which fails
+ * closed for premium-sensitive ETFs.
  */
-export function premiumOverFairValue(
-  price: PriceData,
-  settings: Settings,
-  now: number,
-): PremiumResult {
+export function premiumOverFairValue(price: PriceData, settings: Settings, now: number): PremiumResult {
   const samples = price.premiumHistory ?? [];
+  const limitPrice = limitPriceFor(price.livePrice, settings.limitBufferPct);
 
   const base: PremiumResult = {
     premiumPct: null,
+    limitPremiumPct: null,
     premiumPctile: null,
     premiumSource: null,
     referenceValue: null,
@@ -449,63 +516,62 @@ export function premiumOverFairValue(
     premiumUnavailable: null,
   };
 
-  // ── preferred: intraday, currency-adjusted iNAV ──
+  /** The premium over `reference`, at the live price and at the limit price. */
+  const against = (reference: number, source: PremiumSource, referenceAt: string | null): PremiumResult => {
+    const premiumPct = ((price.livePrice - reference) / reference) * 100;
+    return {
+      ...base,
+      premiumPct,
+      limitPremiumPct: ((limitPrice - reference) / reference) * 100,
+      premiumPctile: samples.length >= MIN_PREMIUM_HISTORY ? percentileOf(samples, premiumPct) : null,
+      premiumSource: source,
+      referenceValue: reference,
+      referenceAt,
+    };
+  };
+
+  // ── preferred: intraday, currency-adjusted iNAV, if provably fresh ──
+  let inavRefused: string | null = null;
   if (price.inav !== null && Number.isFinite(price.inav) && price.inav > 0) {
     const struck = price.inavAt ? Date.parse(price.inavAt) : NaN;
-    const ageMinutes = Number.isFinite(struck)
-      ? Math.floor((now - struck) / 60_000)
-      : null;
-
-    if (ageMinutes === null || ageMinutes <= settings.maxInavAgeMinutes) {
-      const premiumPct = ((price.livePrice - price.inav) / price.inav) * 100;
-      return {
-        ...base,
-        premiumPct,
-        premiumPctile:
-          samples.length >= MIN_PREMIUM_HISTORY
-            ? percentileOf(samples, premiumPct)
-            : null,
-        premiumSource: "inav",
-        referenceValue: price.inav,
-        referenceAt: price.inavAt,
-      };
+    if (!Number.isFinite(struck)) {
+      inavRefused = "iNAV has no usable timestamp";
+    } else {
+      const ageMinutes = Math.floor((now - struck) / 60_000);
+      if (ageMinutes <= settings.maxInavAgeMinutes) {
+        return against(price.inav, "inav", price.inavAt);
+      }
+      inavRefused = `iNAV is ${ageMinutes} minutes old (limit ${settings.maxInavAgeMinutes})`;
     }
   }
 
   // ── fallback: EOD NAV, explicitly flagged as the weaker reference ──
   if (price.nav !== null && Number.isFinite(price.nav) && price.nav > 0) {
-    const ageDays = price.navDate ? daysSince(price.navDate, now) : null;
-    if (ageDays !== null && ageDays > settings.maxNavAgeDays) {
-      return {
-        ...base,
-        referenceValue: price.nav,
-        referenceAt: price.navDate,
-        premiumUnavailable: `NAV is ${ageDays} days old (limit ${settings.maxNavAgeDays}) and no fresh iNAV`,
-      };
-    }
-    const premiumPct = ((price.livePrice - price.nav) / price.nav) * 100;
-    return {
+    // daysSince() gives Infinity for a date it cannot parse.
+    const ageDays = price.navDate ? daysSince(price.navDate, now) : Number.POSITIVE_INFINITY;
+    const unusable = (why: string): PremiumResult => ({
       ...base,
-      premiumPct,
-      premiumPctile:
-        samples.length >= MIN_PREMIUM_HISTORY
-          ? percentileOf(samples, premiumPct)
-          : null,
-      premiumSource: "nav",
       referenceValue: price.nav,
       referenceAt: price.navDate,
-    };
+      premiumUnavailable: `${why} and no fresh iNAV`,
+    });
+    if (!Number.isFinite(ageDays)) return unusable("NAV has no usable date");
+    if (ageDays > settings.maxNavAgeDays) {
+      return unusable(`NAV is ${ageDays} days old (limit ${settings.maxNavAgeDays})`);
+    }
+    return against(price.nav, "nav", price.navDate);
   }
 
-  return { ...base, premiumUnavailable: "no iNAV or NAV published for this ETF" };
+  return {
+    ...base,
+    premiumUnavailable: inavRefused
+      ? `${inavRefused}, and no NAV published for this ETF`
+      : "no iNAV or NAV published for this ETF",
+  };
 }
 
 /** null when the premium is acceptable, otherwise the reason to discard. */
-export function premiumVerdict(
-  premium: PremiumResult,
-  settings: Settings,
-  premiumSensitive: boolean,
-): string | null {
+export function premiumVerdict(premium: PremiumResult, settings: Settings, premiumSensitive: boolean): string | null {
   if (premium.premiumPct === null) {
     // Fail closed only where the price can genuinely detach from NAV.
     return premiumSensitive
@@ -517,10 +583,13 @@ export function premiumVerdict(
   const ref = premium.referenceValue?.toFixed(2) ?? "?";
   const src = premium.premiumSource === "inav" ? "iNAV" : "EOD NAV";
 
-  if (premium.premiumPct > settings.maxPremiumPct) {
+  // The cap is on what the order can actually pay: up to the limit price.
+  const paid = premium.limitPremiumPct ?? premium.premiumPct;
+  if (paid > settings.maxPremiumPct) {
     return (
-      `trading ${shown}% above ${src} ₹${ref}, past the ${settings.maxPremiumPct}% ` +
-      `absolute limit — you would be paying well over the underlying value`
+      `the limit price would be ${paid.toFixed(2)}% above ${src} ₹${ref} ` +
+      `(market price ${shown}%), past the ${settings.maxPremiumPct}% absolute limit — ` +
+      `you would be paying well over the underlying value`
     );
   }
 
@@ -541,14 +610,14 @@ export function premiumVerdict(
 
 // ─── sizing ─────────────────────────────────────────────────────────────────
 
-export function sizeOrder(
-  livePrice: number,
-  budget: number,
-  limitBufferPct: number,
-): OrderSize {
+/** The order's limit: `limitBufferPct` above live, on NSE's one-paisa tick. */
+export function limitPriceFor(livePrice: number, limitBufferPct: number): number {
   const raw = livePrice * (1 + limitBufferPct / 100);
-  const limitPrice = Math.round(raw / NSE_TICK) * NSE_TICK;
-  const rounded = Number(limitPrice.toFixed(2));
+  return Number((Math.round(raw / NSE_TICK) * NSE_TICK).toFixed(2));
+}
+
+export function sizeOrder(livePrice: number, budget: number, limitBufferPct: number): OrderSize {
+  const rounded = limitPriceFor(livePrice, limitBufferPct);
   if (rounded <= 0) return { qty: 0, limitPrice: 0, cost: 0, overBudget: false };
   // Whole units only (NSE has no fractional ETF units) — but at least one, so
   // a pick priced above the budget is still bought rather than skipped.
@@ -597,13 +666,10 @@ export function runStrategy(input: StrategyInput): StrategyResult {
     const f = Date.parse(price.fetchedAt);
     if (Number.isFinite(f) && (newestFetch === null || f > newestFetch)) newestFetch = f;
   }
-  const latestBar =
-    latestBarMs === null ? null : new Date(latestBarMs).toISOString().slice(0, 10);
+  const latestBar = latestBarMs === null ? null : new Date(latestBarMs).toISOString().slice(0, 10);
   const expectedSession = lastCompletedSession(now, holidays);
-  const sessionsBehind =
-    latestBar === null ? null : sessionsBetween(latestBar, expectedSession, holidays);
-  const missedSession =
-    sessionsBehind !== null && sessionsBehind > settings.maxBarAgeSessions;
+  const sessionsBehind = latestBar === null ? null : sessionsBetween(latestBar, expectedSession, holidays);
+  const missedSession = sessionsBehind !== null && sessionsBehind > settings.maxBarAgeSessions;
 
   const freshness: Freshness = {
     fetchedAt: newestFetch === null ? null : new Date(newestFetch).toISOString(),
@@ -615,9 +681,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
   };
 
   // ── portfolio table ──
-  const tableSymbols = Array.from(
-    new Set([...holdings.map((h) => h.symbol), ...watchSymbols]),
-  ).sort();
+  const tableSymbols = Array.from(new Set([...holdings.map((h) => h.symbol), ...watchSymbols])).sort();
   const unitsOf = new Map(holdings.map((h) => [h.symbol, h.units]));
 
   let total = 0;
@@ -651,9 +715,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
   // Its value falls out of `total`, which inflates every other symbol's weight,
   // which shrinks every gapPct, which skews every gap mark. The recommendation
   // would be confidently wrong with nothing on screen to say so. Refuse.
-  const unpricedHoldings = rows
-    .filter((r) => r.units > 0 && !r.priced)
-    .map((r) => r.symbol);
+  const unpricedHoldings = rows.filter((r) => r.units > 0 && !r.priced).map((r) => r.symbol);
 
   // ── targets must sum to ~100 or every gap is biased ──
   // Only once any are set: with none, every gap is zero and nothing is skewed.
@@ -729,14 +791,21 @@ export function runStrategy(input: StrategyInput): StrategyResult {
       continue;
     }
 
+    // Once any ETF has a target, those targets sum to ~100 (the integrity gate
+    // enforces it), so an ETF without one has been allotted nothing: hold it to
+    // 0%, not to "on target" wherever it happens to sit. With no targets
+    // anywhere every gap is 0 and cheapness alone decides.
+    const targetImplied = targetPct === null && anyTargets;
+    const target = targetImplied ? 0 : targetPct;
     const currentPct = weightOf.get(symbol) ?? 0;
     eligible.push({
       symbol,
       name,
       livePrice: priceData.livePrice,
-      targetPct,
+      targetPct: target,
+      targetImplied,
       currentPct,
-      gapPct: targetPct === null ? 0 : targetPct - currentPct,
+      gapPct: target === null ? 0 : target - currentPct,
       ...order,
       ...scoreCheapness(priceData.closes, priceData.livePrice, {
         lastCloseIsToday: priceData.lastBar === todayIst,
@@ -745,20 +814,21 @@ export function runStrategy(input: StrategyInput): StrategyResult {
     });
   }
 
-  // ── 5-6. mark each metric against the field, then combine ──
-  const cheapnessMarks = scaleMarks(eligible.map((e) => e.belowAvgPct));
-  const gapMarks = scaleMarks(eligible.map((e) => e.gapPct));
-  const ranked: Candidate[] = eligible.map((e, i) => ({
-    ...e,
-    cheapnessMarks: cheapnessMarks[i],
-    gapMarks: gapMarks[i],
-    finalScore: CHEAPNESS_WEIGHT * cheapnessMarks[i] + GAP_WEIGHT * gapMarks[i],
-  }));
-  ranked.sort((a, b) => b.finalScore - a.finalScore);
+  // ── 5-6. mark each ETF on its own numbers, then combine ──
+  const ranked: Candidate[] = eligible.map((e) => {
+    const cheapnessMarks = markCheapness(e.belowAvgPct);
+    const gapMarks = markGap(e.gapPct);
+    return {
+      ...e,
+      cheapnessMarks,
+      gapMarks,
+      finalScore: CHEAPNESS_WEIGHT * cheapnessMarks + GAP_WEIGHT * gapMarks,
+    };
+  });
+  ranked.sort(byScore);
 
   // ── 7. recommend — only once every integrity gate clears ──
-  const canRecommend =
-    !missedSession && unpricedHoldings.length === 0 && !targetsUnusable;
+  const canRecommend = !missedSession && unpricedHoldings.length === 0 && !targetsUnusable;
   const top = canRecommend ? ranked[0] : undefined;
 
   let recommendation: Recommendation | null = null;
@@ -796,8 +866,7 @@ export function runStrategy(input: StrategyInput): StrategyResult {
     } else if (prices.size === 0) {
       blockedReason = "No price data stored yet. Run the fetcher.";
     } else {
-      blockedReason =
-        "Nothing eligible: every watchlist ETF was excluded — see the reasons below.";
+      blockedReason = "Nothing eligible: every watchlist ETF was excluded — see the reasons below.";
     }
   }
 

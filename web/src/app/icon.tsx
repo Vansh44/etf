@@ -20,21 +20,19 @@ export function generateImageMetadata() {
 export default async function Icon({ id }: { id: Promise<string> }) {
   const px = Number(await id);
   return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: ACCENT,
-          borderRadius: px <= 32 ? 7 : 0,
-        }}
-      >
-        <RupeeGlyph size={px * (px <= 32 ? 0.7 : 0.5)} color="#ffffff" />
-      </div>
-    ),
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: ACCENT,
+        borderRadius: px <= 32 ? 7 : 0,
+      }}
+    >
+      <RupeeGlyph size={px * (px <= 32 ? 0.7 : 0.5)} color="#ffffff" />
+    </div>,
     { width: px, height: px },
   );
 }

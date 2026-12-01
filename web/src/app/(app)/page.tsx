@@ -21,9 +21,7 @@ export default async function AdvisorPage() {
   ]);
   if (!allowed) return <NotAllowedNotice />;
 
-  const symbols = Array.from(
-    new Set([...watchlist.map((w) => w.symbol), ...holdings.map((h) => h.symbol)]),
-  );
+  const symbols = Array.from(new Set([...watchlist.map((w) => w.symbol), ...holdings.map((h) => h.symbol)]));
   if (symbols.length === 0) return <AdvisorEmpty />;
 
   const { data: prices, missing } = pricesFor(stored, symbols);

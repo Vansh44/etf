@@ -72,9 +72,7 @@ export function valuePortfolio(
     const perUnitMove = livePrice !== null && prevClose !== null ? livePrice - prevClose : null;
     const dayChange = perUnitMove !== null ? perUnitMove * h.units : null;
     const dayChangePct =
-      perUnitMove !== null && prevClose !== null && prevClose > 0
-        ? (perUnitMove / prevClose) * 100
-        : null;
+      perUnitMove !== null && prevClose !== null && prevClose > 0 ? (perUnitMove / prevClose) * 100 : null;
 
     return {
       symbol: h.symbol,

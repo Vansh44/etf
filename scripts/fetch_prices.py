@@ -59,8 +59,8 @@ logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
 SERVICE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
 
-HISTORY_PERIOD = "2y"   # the app scores against a 252-session window
-MIN_CANDLES = 120       # floor for storing at all; the app enforces its own, higher, bar
+HISTORY_PERIOD = "2y"  # the app scores against a 252-session window
+MIN_CANDLES = 120  # floor for storing at all; the app enforces its own, higher, bar
 
 # NAV, for the premium-over-underlying check.
 # AMFI publishes daily NAV for every Indian fund but keys it on ISIN, not NSE
@@ -131,8 +131,7 @@ def check_credentials() -> None:
     """Fail early and specifically, rather than with an opaque RLS error later."""
     missing = [
         name
-        for name, value in (("SUPABASE_URL", SUPABASE_URL),
-                            ("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY))
+        for name, value in (("SUPABASE_URL", SUPABASE_URL), ("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY))
         if not value
     ]
     if missing:
@@ -184,9 +183,7 @@ def rest(method: str, path: str, allow_fail: bool = False, **kwargs):
         "Content-Type": "application/json",
     }
     headers.update(kwargs.pop("headers", {}))
-    response = requests.request(
-        method, f"{SUPABASE_URL}/rest/v1/{path}", headers=headers, timeout=30, **kwargs
-    )
+    response = requests.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=headers, timeout=30, **kwargs)
     if not response.ok:
         if allow_fail:
             return None
@@ -212,11 +209,7 @@ def isin_map(symbols: list) -> dict:
         wanted = set(symbols)
         found = {}
         for row in csv.DictReader(io.StringIO(response.text)):
-            if (
-                row.get("exchange") == "NSE"
-                and row.get("segment") == "CASH"
-                and row.get("trading_symbol") in wanted
-            ):
+            if row.get("exchange") == "NSE" and row.get("segment") == "CASH" and row.get("trading_symbol") in wanted:
                 isin = (row.get("isin") or "").strip()
                 if isin:
                     found[row["trading_symbol"]] = isin
@@ -314,9 +307,7 @@ def _amfi_rows(lines):
         if nav <= 0 or not iso:
             continue
         isins = [
-            parts[i]
-            for i in (cols["isin"], cols.get("isin_reinv"))
-            if i is not None and parts[i] and parts[i] != "-"
+            parts[i] for i in (cols["isin"], cols.get("isin_reinv")) if i is not None and parts[i] and parts[i] != "-"
         ]
         if isins:
             yield isins, nav, iso
@@ -539,8 +530,14 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=5) as pool:
         # One batched request; yfinance handles the browser TLS impersonation.
         history = pool.submit(
-            yf.download, tickers, period=HISTORY_PERIOD, interval="1d",
-            auto_adjust=False, progress=False, group_by="column", threads=True,
+            yf.download,
+            tickers,
+            period=HISTORY_PERIOD,
+            interval="1d",
+            auto_adjust=False,
+            progress=False,
+            group_by="column",
+            threads=True,
         )
         # NAV lookup, for the premium-over-underlying check. Best-effort: if
         # either source is unavailable the prices still get written, just
@@ -569,9 +566,7 @@ def main() -> None:
             "in the Supabase SQL editor. Writing prices without them for now."
         )
 
-    backfilling = premium_columns and (
-        "--backfill" in sys.argv or os.getenv("BACKFILL_PREMIUM_HISTORY") == "1"
-    )
+    backfilling = premium_columns and ("--backfill" in sys.argv or os.getenv("BACKFILL_PREMIUM_HISTORY") == "1")
     if backfilling:
         log.info(f"Backfilling premium history over the last {BACKFILL_DAYS} days.")
     backfill_navs = nav_history(isins, BACKFILL_DAYS) if backfilling else {}
@@ -629,9 +624,7 @@ def main() -> None:
             if symbol in backfill_navs:
                 history, through = premiums_from_navs(backfill_navs[symbol], closes_by_date)
 
-            history, through = append_todays_premium(
-                history, through, nav_value, nav_date, closes_by_date
-            )
+            history, through = append_todays_premium(history, through, nav_value, nav_date, closes_by_date)
 
             row["inav"] = round(inav_value, 4) if inav_value is not None else None
             row["inav_at"] = inav_at
@@ -642,9 +635,7 @@ def main() -> None:
         rows.append(row)
 
         premium = ""
-        reference, label = (
-            (inav_value, "iNAV") if inav_value else (nav_value, "NAV")
-        )
+        reference, label = (inav_value, "iNAV") if inav_value else (nav_value, "NAV")
         if reference:
             premium = f" | {label} {reference:.2f} ({(live - reference) / reference * 100:+.2f}%)"
         log.info(f"  {symbol:<12} {len(series):>3} closes | live {live:.2f}{premium}{history_note}")
@@ -658,7 +649,8 @@ def main() -> None:
         die("Nothing usable fetched — refusing to write. Leaving existing prices in place.")
 
     rest(
-        "POST", "prices",
+        "POST",
+        "prices",
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
         data=json.dumps(rows),
     )

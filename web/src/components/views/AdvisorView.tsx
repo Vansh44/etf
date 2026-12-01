@@ -1,7 +1,9 @@
 import Link from "next/link";
 import {
+  CHEAPNESS_FULL_MARKS_PCT,
   CHEAPNESS_LOOKBACK,
   CHEAPNESS_WEIGHT,
+  GAP_FULL_MARKS_PP,
   GAP_WEIGHT,
   type Candidate,
   type Recommendation,
@@ -56,8 +58,7 @@ export type AdvisorData = {
 const share = (weight: number) => `${(weight * 100).toFixed(0)}%`;
 
 /** "2.3% below" / "1.1% above" — where the price sits against its recent average. */
-const vsAverage = (belowPct: number) =>
-  `${Math.abs(belowPct).toFixed(1)}% ${belowPct >= 0 ? "below" : "above"}`;
+const vsAverage = (belowPct: number) => `${Math.abs(belowPct).toFixed(1)}% ${belowPct >= 0 ? "below" : "above"}`;
 
 const signedPts = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}pp`;
 
@@ -65,9 +66,7 @@ export function AdvisorView({ result, totals, heldUnits, hasPrices, canFetch, ba
   const { recommendation: pick, ranked, excluded, freshness, warnings, settings } = result;
   const link = (href: string) => `${base}${href}`;
 
-  const status = freshness.fetchedAt
-    ? `Prices updated ${istStamp(freshness.fetchedAt)}`
-    : "No prices stored yet";
+  const status = freshness.fetchedAt ? `Prices updated ${istStamp(freshness.fetchedAt)}` : "No prices stored yet";
 
   const portfolio = totals.current > 0 && <PortfolioCard totals={totals} href={link("/portfolio")} />;
 
@@ -125,8 +124,8 @@ export function AdvisorView({ result, totals, heldUnits, hasPrices, canFetch, ba
 
       <p className="px-1 pt-2 text-xs leading-relaxed text-ink-2">
         Prices from Yahoo Finance, NAVs from AMFI and NSE, via the scheduled fetcher
-        {freshness.latestBar && <> · latest session {shortDate(freshness.latestBar)}</>}. This tool reports
-        numbers, places no orders, and is not financial advice.
+        {freshness.latestBar && <> · latest session {shortDate(freshness.latestBar)}</>}. This tool reports numbers,
+        places no orders, and is not financial advice.
       </p>
     </Page>
   );
@@ -145,8 +144,8 @@ export function AdvisorEmpty({ base = "" }: { base?: string }) {
             </Link>
           }
         >
-          Add the ETFs you want to buy on the Watchlist, and what you already own on Portfolio. The advisor
-          picks one to buy each time you run it.
+          Add the ETFs you want to buy on the Watchlist, and what you already own on Portfolio. The advisor picks one to
+          buy each time you run it.
         </EmptyState>
       </Card>
     </Page>
@@ -180,9 +179,7 @@ function PickCard({
             <Pill tone="gain">BUY</Pill>
             <Eyebrow>Today&apos;s pick</Eyebrow>
           </div>
-          <span className="text-xs text-ink-2">
-            top of {eligible} eligible
-          </span>
+          <span className="text-xs text-ink-2">top of {eligible} eligible</span>
         </div>
 
         <div className="mt-3 flex items-end justify-between gap-4">
@@ -209,7 +206,9 @@ function PickCard({
           <div className="mt-3 flex gap-2.5 rounded-xl bg-warn-soft px-3.5 py-3 text-[13px] leading-relaxed">
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
             <p>
-              <strong className="font-semibold">₹{rupee0(-pick.leftover)} over your ₹{rupee0(budget)} budget.</strong>{" "}
+              <strong className="font-semibold">
+                ₹{rupee0(-pick.leftover)} over your ₹{rupee0(budget)} budget.
+              </strong>{" "}
               <span className="text-ink-2">
                 One unit of {pick.symbol} costs more than the budget, so this is the minimum order of one unit.
               </span>
@@ -244,14 +243,16 @@ function PickCard({
           marks={pick.gapMarks}
           detail={
             pick.targetPct === null
-              ? "No target set, so counted as on target"
-              : `${pick.currentPct.toFixed(1)}% of your portfolio against a ${pick.targetPct.toFixed(0)}% target`
+              ? "No targets set, so counted as on target"
+              : pick.targetImplied
+                ? `${pick.currentPct.toFixed(1)}% of your portfolio and no target of its own, so held to 0% — your other targets already add up to the whole portfolio`
+                : `${pick.currentPct.toFixed(1)}% of your portfolio against a ${pick.targetPct.toFixed(0)}% target`
           }
         />
         <p className="text-xs leading-relaxed text-ink-2">
-          {eligible === 1
-            ? "Only one ETF is eligible, so both marks sit at a neutral 50."
-            : `Marks compare the ${eligible} eligible ETFs with each other: the cheapest gets 100 for cheapness, the most underweight gets 100 for allocation.`}
+          Marks are a fixed scale, not a comparison with the other ETFs: {CHEAPNESS_FULL_MARKS_PCT}% below the average
+          earns 100 for cheapness, {GAP_FULL_MARKS_PP}pp under target earns 100 for allocation, and sitting at the
+          average or on target earns 50.
         </p>
       </div>
 
@@ -296,17 +297,7 @@ function TicketCell({ label, value, warn = false }: { label: string; value: stri
   );
 }
 
-function ScoreLine({
-  label,
-  weight,
-  marks,
-  detail,
-}: {
-  label: string;
-  weight: string;
-  marks: number;
-  detail: string;
-}) {
+function ScoreLine({ label, weight, marks, detail }: { label: string; weight: string; marks: number; detail: string }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -334,6 +325,7 @@ function PremiumValue({ c }: { c: Candidate }) {
       <span className="text-ink-2">
         {" "}
         at ₹{rupee(c.referenceValue!)}
+        {c.limitPremiumPct !== null && <> · {signedPct(c.limitPremiumPct)} at your limit</>}
         {c.premiumPctile !== null && <> · {c.premiumPctile.toFixed(0)}th pctile</>}
       </span>
     </span>
@@ -405,7 +397,7 @@ function RankingCard({ ranked, pickSymbol }: { ranked: Candidate[]; pickSymbol: 
       <CardHeader
         title="Ranking"
         count={ranked.length}
-        hint={`${share(CHEAPNESS_WEIGHT)} cheapness against the ${CHEAPNESS_LOOKBACK}-day average + ${share(GAP_WEIGHT)} allocation gap, each marked 0–100 against the others. Tap a row for detail.`}
+        hint={`${share(CHEAPNESS_WEIGHT)} cheapness against the ${CHEAPNESS_LOOKBACK}-day average + ${share(GAP_WEIGHT)} allocation gap, each marked 0–100 on a fixed scale where 50 is at the average or on target. Tap a row for detail.`}
       />
 
       {/* Column heads — wide screens only; phones read each row as a card. */}
@@ -430,7 +422,11 @@ function RankingCard({ ranked, pickSymbol }: { ranked: Candidate[]; pickSymbol: 
 
 function RankRow({ r, rank, picked }: { r: Candidate; rank: number; picked: boolean }) {
   const allocationText =
-    r.targetPct === null ? "no target" : `${r.currentPct.toFixed(1)}% of ${r.targetPct.toFixed(0)}%`;
+    r.targetPct === null
+      ? "no target"
+      : r.targetImplied
+        ? `${r.currentPct.toFixed(1)}% · no target, so 0%`
+        : `${r.currentPct.toFixed(1)}% of ${r.targetPct.toFixed(0)}%`;
 
   return (
     <details className="group">
@@ -487,7 +483,9 @@ function RankRow({ r, rank, picked }: { r: Candidate; rank: number; picked: bool
           k="Target"
           v={
             <span className="tnum">
-              {r.targetPct === null ? "—" : `${r.targetPct.toFixed(0)}% (${signedPts(r.gapPct)})`}
+              {r.targetPct === null
+                ? "—"
+                : `${r.targetImplied ? "none, so 0%" : `${r.targetPct.toFixed(0)}%`} (${signedPts(r.gapPct)})`}
             </span>
           }
         />

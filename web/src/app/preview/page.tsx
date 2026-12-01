@@ -1,11 +1,7 @@
 import { AdvisorEmpty, AdvisorView } from "@/components/views/AdvisorView";
 import { parseState, previewAdvisor } from "./fixtures";
 
-export default async function PreviewAdvisor({
-  searchParams,
-}: {
-  searchParams: Promise<{ state?: string }>;
-}) {
+export default async function PreviewAdvisor({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const state = parseState((await searchParams).state);
   if (state === "empty") return <AdvisorEmpty base="/preview" />;
 

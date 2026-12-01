@@ -32,16 +32,13 @@ export function ActionForm({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [state, formAction] = useActionState(
-    async (_prev: ActionResult | null, formData: FormData) => {
-      const result = await action(formData);
-      if (result.ok && resetOnSuccess) formRef.current?.reset();
-      if (result.ok && collapseOnSuccess) formRef.current?.closest("details")?.removeAttribute("open");
-      if (result.ok) onSuccess?.();
-      return result;
-    },
-    null,
-  );
+  const [state, formAction] = useActionState(async (_prev: ActionResult | null, formData: FormData) => {
+    const result = await action(formData);
+    if (result.ok && resetOnSuccess) formRef.current?.reset();
+    if (result.ok && collapseOnSuccess) formRef.current?.closest("details")?.removeAttribute("open");
+    if (result.ok) onSuccess?.();
+    return result;
+  }, null);
 
   return (
     <form

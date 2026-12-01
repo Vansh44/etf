@@ -34,8 +34,7 @@ type PriceRow = {
   premium_history?: unknown;
 };
 
-const COLUMNS =
-  "symbol, live_price, closes, last_bar, nav, nav_date, inav, inav_at, premium_history, fetched_at";
+const COLUMNS = "symbol, live_price, closes, last_bar, nav, nav_date, inav, inav_at, premium_history, fetched_at";
 const LEGACY_COLUMNS = "symbol, live_price, closes, last_bar, nav, nav_date, fetched_at";
 
 /**

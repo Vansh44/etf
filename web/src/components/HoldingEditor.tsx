@@ -148,8 +148,8 @@ export function HoldingEditor({
             ) : units > 0 ? (
               <>
                 You hold {units}
-                {avgPrice !== null && <> at an average of ₹{rupee(avgPrice)}</>}. Enter the buy and the new average
-                is worked out for you.
+                {avgPrice !== null && <> at an average of ₹{rupee(avgPrice)}</>}. Enter the buy and the new average is
+                worked out for you.
               </>
             ) : (
               <>Not bought yet. Enter your first buy — the price you paid, as the order filled.</>

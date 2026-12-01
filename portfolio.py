@@ -31,21 +31,20 @@ Last synced 2026-10-21 with the web app's Portfolio page.
 
 UNITS = {
     # ── on the watchlist (main.py can buy these) ──
-    "MOMIDMTM":    45,
-    "ALPHA":       10,
-    "MODEFENCE":   39,
-    "MAKEINDIA":   12,
-    "BFSI":         0,
-    "MON100":       7,
-    "INFRAIETF":   30,
-
+    "MOMIDMTM": 45,
+    "ALPHA": 10,
+    "MODEFENCE": 39,
+    "MAKEINDIA": 12,
+    "BFSI": 0,
+    "MON100": 7,
+    "INFRAIETF": 30,
     # ── held but NOT on the watchlist: never bought, still counted in the
     #    portfolio total so the weights above stay honest ──
-    "GOLDBEES":    92,
-    "SILVERBEES":  20,
-    "NIFTYBEES":   15,
-    "JUNIORBEES":   2,
-    "MIDCAPETF":  250,
+    "GOLDBEES": 92,
+    "SILVERBEES": 20,
+    "NIFTYBEES": 15,
+    "JUNIORBEES": 2,
+    "MIDCAPETF": 250,
     "MOSMALL250": 166,
 }
 

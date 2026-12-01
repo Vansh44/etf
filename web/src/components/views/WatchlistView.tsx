@@ -20,10 +20,7 @@ export function WatchlistView({ items, weights }: WatchlistData) {
   const targetSum = items.reduce((sum, i) => sum + (i.targetPct ?? 0), 0);
   const anyTargets = items.some((i) => i.targetPct !== null);
   // One scale for every bar, so their lengths compare across rows.
-  const scaleMax = Math.max(
-    1,
-    ...items.map((i) => Math.max(i.targetPct ?? 0, weights.get(i.symbol) ?? 0)),
-  );
+  const scaleMax = Math.max(1, ...items.map((i) => Math.max(i.targetPct ?? 0, weights.get(i.symbol) ?? 0)));
 
   return (
     <Page width="narrow">
@@ -225,7 +222,8 @@ function AddEtf() {
         </summary>
         <div className="border-t border-hairline px-4 py-4 sm:px-5">
           <p className="mb-3 text-xs leading-relaxed text-ink-2">
-            Use the exact NSE symbol. Leave the target blank and the ETF counts as exactly on target.
+            Use the exact NSE symbol. Leave the target blank and, once other ETFs have targets, it is held to 0% —
+            anything you already own of it counts as over target.
           </p>
           <ActionForm action={addWatchlistItem} resetOnSuccess className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_7rem]">

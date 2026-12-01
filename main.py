@@ -54,47 +54,46 @@ SETUP
   python main.py
 """
 
-import logging
 import datetime
+import logging
 import os
 import time
 
 import pandas as pd
 import yfinance as yf
 
-from watchlist import ETF_WATCHLIST
 import portfolio
-
+from watchlist import ETF_WATCHLIST
 
 # ─────────────────────────────────────────────
 #  CONFIGURATION
 # ─────────────────────────────────────────────
-LIMIT_BUFFER_PCT = 0.20    # suggested limit sits this % above the live price
-NSE_TICK         = 0.01    # NSE cash-segment tick size
+LIMIT_BUFFER_PCT = 0.20  # suggested limit sits this % above the live price
+NSE_TICK = 0.01  # NSE cash-segment tick size
 # Cheapness is scored against a PRICE_WINDOW-session range, so demanding fewer
 # sessions than that means ranking a partial window against a full one. 252 is
 # the honest floor. (The web app makes this configurable and discounts the score
 # proportionally when it is lowered; this script simply requires it.)
-MIN_CANDLES      = 252
+MIN_CANDLES = 252
 # Must comfortably exceed MIN_CANDLES: "1y" yields only ~246 sessions, which
 # would fail the 252 requirement for every ETF.
-HISTORY_PERIOD   = "2y"
+HISTORY_PERIOD = "2y"
 
-PRICE_WINDOW    = 252      # trailing sessions for the price-position percentile
-HIGH_LOOKBACK   = 50       # sessions for the "recent high" used in the drawdown
-MIN_DD_HISTORY  = 20       # fewer drawdown samples than this -> score it neutral
+PRICE_WINDOW = 252  # trailing sessions for the price-position percentile
+HIGH_LOOKBACK = 50  # sessions for the "recent high" used in the drawdown
+MIN_DD_HISTORY = 20  # fewer drawdown samples than this -> score it neutral
 
-TREND_LONG      = 50       # first trend test: the 50-day average
-TREND_SHORT     = 14       # second chance: the 14-day average
+TREND_LONG = 50  # first trend test: the 50-day average
+TREND_SHORT = 14  # second chance: the 14-day average
 
 # A 5-minute bar wildly off the last daily close means a bad tick or a bad
 # symbol, not a real move. Fall back to the daily close instead of trusting it.
 MAX_LIVE_DEVIATION_PCT = 20.0
 
 DOWNLOAD_RETRIES = 3
-RETRY_WAIT_SEC   = 2
+RETRY_WAIT_SEC = 2
 
-IST      = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(BASE_DIR, "trades.log")
 
@@ -120,6 +119,7 @@ def yahoo(symbol: str) -> str:
     """NSE symbol -> Yahoo ticker. GOLDBEES -> GOLDBEES.NS"""
     return f"{symbol}.NS"
 
+
 # ─────────────────────────────────────────────
 #  DATA
 # ─────────────────────────────────────────────
@@ -132,8 +132,7 @@ def _download(tickers: list, **kwargs):
     """
     for attempt in range(1, DOWNLOAD_RETRIES + 1):
         try:
-            raw = yf.download(tickers, auto_adjust=False, progress=False,
-                              group_by="column", threads=True, **kwargs)
+            raw = yf.download(tickers, auto_adjust=False, progress=False, group_by="column", threads=True, **kwargs)
             if raw is not None and not raw.empty and "Close" in raw:
                 return raw["Close"]
             log.warning(f"  ⚠ Empty response (attempt {attempt}/{DOWNLOAD_RETRIES}).")
@@ -189,8 +188,10 @@ def fetch_live_prices(symbols: list, last_closes: dict):
         if live is not None and reference:
             deviation = abs(live - reference) / reference * 100
             if deviation > MAX_LIVE_DEVIATION_PCT:
-                log.warning(f"  ⚠ {symbol}: intraday Rs.{live:,.2f} is {deviation:.1f}% off the "
-                            f"last close Rs.{reference:,.2f} — ignoring it, using the close.")
+                log.warning(
+                    f"  ⚠ {symbol}: intraday Rs.{live:,.2f} is {deviation:.1f}% off the "
+                    f"last close Rs.{reference:,.2f} — ignoring it, using the close."
+                )
                 live = None
 
         prices[symbol] = live if live is not None else float(reference or 0.0)
@@ -208,22 +209,33 @@ def passes_trend(closes: pd.Series, live_price: float):
 
     Which reduces to: discard only when the price is under BOTH averages.
     """
-    dma_long  = closes.rolling(TREND_LONG).mean().iloc[-1]
+    dma_long = closes.rolling(TREND_LONG).mean().iloc[-1]
     dma_short = closes.rolling(TREND_SHORT).mean().iloc[-1]
 
     if pd.isna(dma_long) or pd.isna(dma_short):
         return False, "no data", "not enough history for the moving averages"
 
     if live_price > dma_long:
-        return True, f">{TREND_LONG}D", (f"Rs.{live_price:,.2f} above its {TREND_LONG}-day "
-                                        f"avg Rs.{dma_long:,.2f}")
+        return True, f">{TREND_LONG}D", (f"Rs.{live_price:,.2f} above its {TREND_LONG}-day avg Rs.{dma_long:,.2f}")
     if live_price > dma_short:
-        return True, f">{TREND_SHORT}D", (f"Rs.{live_price:,.2f} under its {TREND_LONG}-day avg "
-                                         f"Rs.{dma_long:,.2f} but above its {TREND_SHORT}-day "
-                                         f"avg Rs.{dma_short:,.2f} — turning up")
-    return False, "below both", (f"Rs.{live_price:,.2f} under both its {TREND_LONG}-day avg "
-                                 f"Rs.{dma_long:,.2f} and {TREND_SHORT}-day avg "
-                                 f"Rs.{dma_short:,.2f} — still falling")
+        return (
+            True,
+            f">{TREND_SHORT}D",
+            (
+                f"Rs.{live_price:,.2f} under its {TREND_LONG}-day avg "
+                f"Rs.{dma_long:,.2f} but above its {TREND_SHORT}-day "
+                f"avg Rs.{dma_short:,.2f} — turning up"
+            ),
+        )
+    return (
+        False,
+        "below both",
+        (
+            f"Rs.{live_price:,.2f} under both its {TREND_LONG}-day avg "
+            f"Rs.{dma_long:,.2f} and {TREND_SHORT}-day avg "
+            f"Rs.{dma_short:,.2f} — still falling"
+        ),
+    )
 
 
 def score_cheapness(closes: pd.Series, live_price: float) -> dict:
@@ -233,12 +245,12 @@ def score_cheapness(closes: pd.Series, live_price: float) -> dict:
     Scored against this ETF's own history so a volatile ETF and a steady one are
     directly comparable.
     """
-    n      = len(closes)
+    n = len(closes)
     window = min(PRICE_WINDOW, n)
-    look   = min(HIGH_LOOKBACK, n)
+    look = min(HIGH_LOOKBACK, n)
 
     # ── A. where does the live price sit in its own trailing range? ──
-    recent       = closes.tail(window)
+    recent = closes.tail(window)
     price_pctile = float((recent < live_price).sum()) / len(recent) * 100
 
     # ── B. how unusual is today's dip for this ETF? ──
@@ -252,23 +264,24 @@ def score_cheapness(closes: pd.Series, live_price: float) -> dict:
     # every dip percentile.
     prior = closes.tail(look - 1) if look > 1 else closes.iloc[0:0]
     recent_high = max(float(prior.max()) if len(prior) else live_price, live_price)
-    dd_now      = (recent_high - live_price) / recent_high * 100 if recent_high > 0 else 0.0
+    dd_now = (recent_high - live_price) / recent_high * 100 if recent_high > 0 else 0.0
 
     roll_high = closes.rolling(look).max()
-    dd_hist   = ((roll_high - closes) / roll_high * 100).dropna().tail(window)
+    dd_hist = ((roll_high - closes) / roll_high * 100).dropna().tail(window)
     if len(dd_hist) >= MIN_DD_HISTORY:
         dd_pctile = float((dd_hist < dd_now).sum()) / len(dd_hist) * 100
     else:
-        dd_pctile = 50.0     # no baseline to judge against, stay neutral
+        dd_pctile = 50.0  # no baseline to judge against, stay neutral
 
     return {
-        "cheapness":    ((100.0 - price_pctile) + dd_pctile) / 2,
+        "cheapness": ((100.0 - price_pctile) + dd_pctile) / 2,
         "price_pctile": price_pctile,
-        "dd_now":       dd_now,
-        "dd_pctile":    dd_pctile,
-        "close":        float(closes.iloc[-1]),
-        "day_pct":      float(closes.pct_change().iloc[-1] * 100),
+        "dd_now": dd_now,
+        "dd_pctile": dd_pctile,
+        "close": float(closes.iloc[-1]),
+        "day_pct": float(closes.pct_change().iloc[-1] * 100),
     }
+
 
 # ─────────────────────────────────────────────
 #  PORTFOLIO
@@ -301,16 +314,16 @@ def log_portfolio(rows: list, total: float) -> None:
     log.info(f"     {'ETF':<12}{'Units':>7}{'Price':>10}{'Value':>12}{'Weight':>9}")
     for row in rows:
         price = f"{row['price']:,.2f}" if row["price"] > 0 else "n/a"
-        log.info(f"     {row['symbol']:<12}{row['units']:>7}{price:>10}"
-                 f"{row['value']:>12,.0f}{row['weight']:>8.1f}%")
+        log.info(f"     {row['symbol']:<12}{row['units']:>7}{price:>10}{row['value']:>12,.0f}{row['weight']:>8.1f}%")
     log.info(f"     {'TOTAL':<12}{'':>7}{'':>10}{total:>12,.0f}")
+
 
 # ─────────────────────────────────────────────
 #  SIZING & SELECTION
 # ─────────────────────────────────────────────
 def suggest_order(live_price: float, budget: float):
     """(qty, limit_price, cost) that fits budget. qty 0 if one unit is too dear."""
-    raw   = live_price * (1 + LIMIT_BUFFER_PCT / 100)
+    raw = live_price * (1 + LIMIT_BUFFER_PCT / 100)
     limit = round(round(raw / NSE_TICK) * NSE_TICK, 2)
     if limit <= 0:
         return 0, 0.0, 0.0
@@ -344,8 +357,7 @@ def rank_by_cheapness(history: dict, prices: dict) -> list:
         if pd.isna(result["cheapness"]):
             log.warning(f"  ⚠ {symbol}: could not be scored, skipping.")
             continue
-        scored.append({"symbol": symbol, "name": name, "live": live,
-                       "trend": label, "trend_detail": detail, **result})
+        scored.append({"symbol": symbol, "name": name, "live": live, "trend": label, "trend_detail": detail, **result})
 
     if discarded:
         log.info("  🚫 DISCARDED — under both moving averages, still falling:")
@@ -356,17 +368,21 @@ def rank_by_cheapness(history: dict, prices: dict) -> list:
 
     if scored:
         log.info("  📉 CHEAPNESS — each ETF vs its OWN history, higher = cheaper")
-        log.info(f"     {'#':<3}{'ETF':<12}{'Score':>7}{'in own range':>14}"
-                 f"{'dip now':>9}{'dip vs own':>12}{'trend':>12}")
+        log.info(
+            f"     {'#':<3}{'ETF':<12}{'Score':>7}{'in own range':>14}{'dip now':>9}{'dip vs own':>12}{'trend':>12}"
+        )
         for i, e in enumerate(scored, 1):
-            log.info(f"     {i:<3}{e['symbol']:<12}{e['cheapness']:>7.1f}"
-                     f"{e['price_pctile']:>13.0f}%{e['dd_now']:>8.1f}%"
-                     f"{e['dd_pctile']:>11.0f}%{e['trend']:>12}")
+            log.info(
+                f"     {i:<3}{e['symbol']:<12}{e['cheapness']:>7.1f}"
+                f"{e['price_pctile']:>13.0f}%{e['dd_now']:>8.1f}%"
+                f"{e['dd_pctile']:>11.0f}%{e['trend']:>12}"
+            )
         log.info("     in own range = price position in its 1-yr range (low = cheap)")
         log.info("     dip vs own   = how unusual today's dip is for it (high = cheap)")
         log.info(f"     trend        = which test kept it in (>{TREND_LONG}D or >{TREND_SHORT}D)")
 
     return scored
+
 
 # ─────────────────────────────────────────────
 #  MAIN
@@ -385,16 +401,19 @@ def main() -> None:
 
     history = fetch_daily_closes(all_symbols)
     if not history:
-        log.error("  🔴 Could not fetch any price history. Check your connection, "
-                  "or Yahoo may be rate-limiting — try again in a minute.")
+        log.error(
+            "  🔴 Could not fetch any price history. Check your connection, "
+            "or Yahoo may be rate-limiting — try again in a minute."
+        )
         return
 
     last_closes = {s: float(series.iloc[-1]) for s, series in history.items()}
     prices, as_of = fetch_live_prices(all_symbols, last_closes)
 
     if as_of is not None:
-        log.info(f"  🕒 Live prices as of {as_of.tz_convert(IST):%Y-%m-%d %H:%M} IST "
-                 f"(Yahoo 5-min bars, may lag ~15 min)")
+        log.info(
+            f"  🕒 Live prices as of {as_of.tz_convert(IST):%Y-%m-%d %H:%M} IST (Yahoo 5-min bars, may lag ~15 min)"
+        )
     else:
         log.warning("  ⚠ No intraday data — using the last daily close for every price.")
 
@@ -404,8 +423,10 @@ def main() -> None:
 
     ranked = rank_by_cheapness(history, prices)
     if not ranked:
-        log.error("  🔴 Nothing eligible — every watchlist ETF is under both its 50-day "
-                  "and 14-day averages. Buy nothing this round.")
+        log.error(
+            "  🔴 Nothing eligible — every watchlist ETF is under both its 50-day "
+            "and 14-day averages. Buy nothing this round."
+        )
         return
 
     pick = None
@@ -414,42 +435,48 @@ def main() -> None:
 
         weight = weights.get(symbol, 0.0)
         if weight > portfolio.MAX_WEIGHT_PCT:
-            log.info(f"  ⏭  {symbol} skipped: already {weight:.1f}% of the portfolio "
-                     f"(cap {portfolio.MAX_WEIGHT_PCT:.0f}%).")
+            log.info(
+                f"  ⏭  {symbol} skipped: already {weight:.1f}% of the portfolio (cap {portfolio.MAX_WEIGHT_PCT:.0f}%)."
+            )
             continue
 
         qty, limit_price, cost = suggest_order(candidate["live"], budget)
         if qty < 1:
-            log.info(f"  ⏭  {symbol} skipped: one unit costs "
-                     f"Rs.{limit_price:,.2f}, over the Rs.{budget:,.2f} budget.")
+            log.info(f"  ⏭  {symbol} skipped: one unit costs Rs.{limit_price:,.2f}, over the Rs.{budget:,.2f} budget.")
             continue
 
-        pick = {**candidate, "qty": qty, "limit_price": limit_price,
-                "cost": cost, "weight": weight}
+        pick = {**candidate, "qty": qty, "limit_price": limit_price, "cost": cost, "weight": weight}
         break
 
     if pick is None:
-        log.error(f"  🔴 Nothing qualified — every candidate was over the "
-                  f"{portfolio.MAX_WEIGHT_PCT:.0f}% cap or over Rs.{budget:,.2f}.")
+        log.error(
+            f"  🔴 Nothing qualified — every candidate was over the "
+            f"{portfolio.MAX_WEIGHT_PCT:.0f}% cap or over Rs.{budget:,.2f}."
+        )
         return
 
     log.info("-" * 72)
     log.info(f"  👉 BUY        : {pick['name']} ({pick['symbol']})")
-    log.info(f"  Cheapness    : {pick['cheapness']:.1f}/100 — "
-             f"{pick['dd_now']:.1f}% off its {HIGH_LOOKBACK}-day high, deeper than "
-             f"{pick['dd_pctile']:.0f}% of its own dips, sitting at the "
-             f"{pick['price_pctile']:.0f}th percentile of its 1-year range")
+    log.info(
+        f"  Cheapness    : {pick['cheapness']:.1f}/100 — "
+        f"{pick['dd_now']:.1f}% off its {HIGH_LOOKBACK}-day high, deeper than "
+        f"{pick['dd_pctile']:.0f}% of its own dips, sitting at the "
+        f"{pick['price_pctile']:.0f}th percentile of its 1-year range"
+    )
     log.info(f"  Trend        : {pick['trend_detail']}")
-    log.info(f"  Portfolio    : currently {pick['weight']:.1f}% of your holdings "
-             f"(cap {portfolio.MAX_WEIGHT_PCT:.0f}%)")
+    log.info(f"  Portfolio    : currently {pick['weight']:.1f}% of your holdings (cap {portfolio.MAX_WEIGHT_PCT:.0f}%)")
     log.info(f"  Live price   : Rs.{pick['live']:,.2f}")
-    log.info(f"  Suggested    : {pick['qty']} units @ LIMIT Rs.{pick['limit_price']:,.2f} "
-             f"= Rs.{pick['cost']:,.2f}  (price +{LIMIT_BUFFER_PCT:.2f}%)")
+    log.info(
+        f"  Suggested    : {pick['qty']} units @ LIMIT Rs.{pick['limit_price']:,.2f} "
+        f"= Rs.{pick['cost']:,.2f}  (price +{LIMIT_BUFFER_PCT:.2f}%)"
+    )
     log.info(f"  Left unspent : Rs.{budget - pick['cost']:,.2f}")
     log.info("-" * 72)
-    log.info(f"  Place this yourself in the Groww app — confirm the live price there first.")
-    log.info(f"  After it fills, set UNITS['{pick['symbol']}'] = "
-             f"{int(portfolio.UNITS.get(pick['symbol'], 0) or 0) + pick['qty']} in portfolio.py")
+    log.info("  Place this yourself in the Groww app — confirm the live price there first.")
+    log.info(
+        f"  After it fills, set UNITS['{pick['symbol']}'] = "
+        f"{int(portfolio.UNITS.get(pick['symbol'], 0) or 0) + pick['qty']} in portfolio.py"
+    )
 
 
 if __name__ == "__main__":

@@ -37,11 +37,7 @@ export function ThemeSetting({ initial }: { initial: ThemeChoice }) {
   const [choice, setChoice] = useState<ThemeChoice>(initial);
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1"
-    >
+    <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
       {OPTIONS.map((option) => {
         const selected = option.value === choice;
         return (

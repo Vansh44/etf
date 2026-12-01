@@ -18,8 +18,8 @@ export function NotAllowedNotice() {
           </span>
           <h1 className="mt-4 text-lg font-semibold">Your account isn&apos;t on the allowlist</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-            You&apos;re signed in, but this email hasn&apos;t been granted access. Ask an existing user to add it
-            under Settings.
+            You&apos;re signed in, but this email hasn&apos;t been granted access. Ask an existing user to add it under
+            Settings.
           </p>
           <form action="/auth/signout" method="post" className="mt-6">
             <button type="submit" className={buttonClass("secondary")}>
