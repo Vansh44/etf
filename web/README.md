@@ -300,6 +300,24 @@ automatically because the job reads the watchlist from Supabase.
 4. Deploy, then go back and set Supabase's _Site URL_ / _Redirect URLs_ to the
    real deployment URL.
 
+5. **Hand production deploys to CI.** `web/vercel.json` switches off Vercel's own
+   deploys for `main` (pull request previews stay on). Production is deployed by
+   the `deploy / production` job in `.github/workflows/ci.yml`, and only after
+   every check has passed — see [CI/CD](#cicd). It needs three repository secrets
+   (**Settings → Secrets and variables → Actions**):
+   - `VERCEL_TOKEN` — create one at
+     [vercel.com/account/tokens](https://vercel.com/account/tokens), scoped to
+     the team that owns the project.
+   - `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` — run `npx vercel link` in the repo
+     root and copy `orgId` and `projectId` from the `.vercel/project.json` it
+     writes (git-ignored). Or take the Team ID and Project ID from the Vercel
+     dashboard's Settings pages.
+
+   Until all three are set, every push to `main` passes its checks and then
+   fails at the deploy step with a message naming the missing secrets —
+   **production stays on the last version deployed**. After adding them,
+   **Actions → CI/CD → Run workflow** on `main` deploys straight away.
+
 ### 6. Add more people
 
 Sign in, go to **Settings → Who can sign in**, add their Google address. Anyone
@@ -374,15 +392,59 @@ is yours.
 
 ---
 
+## CI/CD
+
+`.github/workflows/ci.yml` runs on every pull request, every push to `main`, and
+by hand from the Actions tab. Each check is its own job, so a pull request shows
+exactly which one failed, and all of them run even when one fails:
+
+| Check                    | What it runs                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `web / format`           | `npm run format:check` — Prettier (`.prettierrc.json`, width 120)        |
+| `web / lint`             | `npm run lint` — ESLint with Next's rules                                |
+| `web / typecheck`        | `npm run typecheck` — the app, then `scripts/` with its own tsconfig     |
+| `web / test`             | `npm test` — the strategy tests                                          |
+| `web / build`            | `npm run build` — a production `next build`; needs no secrets            |
+| `python / ruff`          | `ruff check` and `ruff format --check` on the fetcher and the Python CLI |
+| `workflows / actionlint` | `actionlint` on every workflow, including ShellCheck on `run:` scripts   |
+| `deploy / production`    | `main` only, after all of the above pass — deploys to Vercel             |
+
+**Deploys.** Vercel's Git integration still builds a preview for every pull
+request, but `web/vercel.json` stops it deploying `main`. Production changes only
+through the `deploy / production` job, so a commit that fails any check never
+reaches it. Vercel still does the build itself, with the project's own settings
+and environment variables. If two pushes land close together, only the commit
+that is still the tip of `main` deploys, so an older run finishing late cannot
+roll production back. Setting the job's secrets up is
+[Setup step 5](#5-deploy-to-vercel).
+
+**Run it all locally** before pushing:
+
+```bash
+cd web && npm run check          # format, lint, typecheck, test, build
+npm run format                   # fix formatting
+
+pip install -r requirements-dev.txt   # from the repo root, once
+ruff check . && ruff format --check . && actionlint
+ruff format .                         # fix Python formatting
+```
+
+Node 24 is pinned in `web/.nvmrc`; ruff and actionlint are pinned in
+`requirements-dev.txt`. Ruff's settings are in `ruff.toml`.
+
+To also stop a failing pull request from being merged, protect `main` under
+**Settings → Branches** and require the checks above. That blocks pushing to
+`main` directly as well.
+
 ## Tests
 
 ```bash
-cd web && node --experimental-strip-types scripts/test-strategy.ts
+cd web && npm test
 ```
 
-Node strips the types without checking them. To typecheck the tests, run
-`npx tsc -p scripts`: `scripts/` has its own `tsconfig.json` with Node's types,
-because the app's config excludes it.
+Node strips the types without checking them, so `npm run typecheck` checks the
+tests too: `scripts/` has its own `tsconfig.json` with Node's types, because the
+app's config excludes it.
 
 Covers the 14-day cheapness window, the fixed 0–100 mark scales and where they
 stop, the 50/50 score and the ranking it produces, marks that ignore the rest of
